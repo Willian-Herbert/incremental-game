@@ -52,6 +52,24 @@ const ITEM_NAMES: Dictionary = {
 }
 
 
+static func sections_allowed(deposito_unlocked: bool, max_sections: int, without_deposito: int) -> int:
+	return max_sections if deposito_unlocked else without_deposito
+
+
+static func completes_section(slot: int, section_slots: int) -> bool:
+	return (slot + 1) % section_slots == 0
+
+
+## Os corredores correm de z=8 para -Z, um a cada 3 m em x.
+static func corridor_origin(category: int) -> Vector3:
+	return Vector3(-18 + 3 * category, 0, 8)
+
+
+## Onde os auxiliares entregam: na frente da primeira vaga.
+static func corridor_entry(category: int) -> Vector3:
+	return corridor_origin(category) + Vector3(1.2, 0, 1.0)
+
+
 ## Dois retângulos se tocam se dividem um trecho de lado; só o canto em comum não conta.
 static func rects_touch(a: Rect2, b: Rect2) -> bool:
 	if a.intersects(b):

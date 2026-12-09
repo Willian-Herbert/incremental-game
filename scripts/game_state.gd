@@ -19,6 +19,7 @@ signal message(text: String)
 signal purchased(item: String, cost: int)
 signal section_completed(category: int, section: int)
 signal zone_unlocked(zone: String)
+signal section_added(category: int)
 
 var config := ConfigFile.new()
 ## Um Dictionary por objeto: category, rare, clean, where, transform, slot.
@@ -102,12 +103,13 @@ func shelf_capacity(category: int) -> int:
 
 
 ## Devolve o valor pago, ou -1 (com aviso) se não pôde comprar.
-func spend(item: String) -> int:
+## n_override: nível usado no preço, para itens cujo preço sobe por categoria e não globalmente.
+func spend(item: String, n_override := -1) -> int:
 	var spec: Array = config.get_value("costs", item)
 	if not Rules.can_buy(upgrade_level(item), spec[2]):
 		message.emit("Nível máximo.")
 		return -1
-	var cost := price(item)
+	var cost := price(item) if n_override < 0 else Rules.cost(spec[0], spec[1], n_override)
 	if coins < cost:
 		message.emit("Moedas insuficientes.")
 		return -1
@@ -122,6 +124,24 @@ func spend(item: String) -> int:
 func refund(item: String, paid: int) -> void:
 	purchases[item] = upgrade_level(item) - 1
 	coins += paid
+
+
+func price_section(category: int) -> int:
+	var spec: Array = config.get_value("costs", "section")
+	return Rules.cost(spec[0], spec[1], sections[category] - 1)
+
+
+## "section" em purchases conta o total comprado; o preço vem de sections[category].
+func try_buy_section(_player_id: int, category: int) -> bool:
+	var allowed := Rules.sections_allowed(zones_unlocked.has("deposito"), config.get_value("shelf", "max_sections"), config.get_value("shelf", "sections_without_deposito"))
+	if sections[category] >= allowed:
+		message.emit("Abra o Depósito para ampliar." if not zones_unlocked.has("deposito") else "Corredor no tamanho máximo.")
+		return false
+	if spend("section", sections[category] - 1) < 0:
+		return false
+	sections[category] += 1
+	section_added.emit(category)
+	return true
 
 
 func try_buy(_player_id: int, item: String) -> bool:
@@ -206,7 +226,7 @@ func store_object(id: int, from: Transform3D) -> String:
 	coins += value
 	var per_section: int = config.get_value("shelf", "columns") * config.get_value("shelf", "rows")
 	var slot: int = obj.slot
-	var completed: bool = (slot + 1) % per_section == 0
+	var completed := Rules.completes_section(slot, per_section)
 	if completed:
 		coins += config.get_value("economy", "section_bonus") as int
 	if obj.rare:

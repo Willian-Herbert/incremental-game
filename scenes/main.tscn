@@ -113,27 +113,22 @@ script = ExtResource("5_zones")
 player = NodePath("../Player")
 
 [node name="ShelfCube" type="StaticBody3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -17, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 0
 
 [node name="ShelfSphere" type="StaticBody3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -11.5, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 1
 
 [node name="ShelfCylinder" type="StaticBody3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -6, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 2
 
 [node name="ShelfCone" type="StaticBody3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 3
 
 [node name="ShelfTorus" type="StaticBody3D" parent="."]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.5, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 4
 

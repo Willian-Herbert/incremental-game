@@ -26,6 +26,7 @@ func _init() -> void:
 	test_purchases_and_stack()
 	test_section_bonus()
 	test_zones()
+	test_sections()
 	print("%d falha(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -200,6 +201,30 @@ func test_zones() -> void:
 	check(Rules.rects_touch(Rect2(0, 0, 4, 4), Rect2(4, 1, 4, 4)), "retângulos que dividem um lado se tocam")
 	check(not Rules.rects_touch(Rect2(0, 0, 4, 4), Rect2(5, 0, 4, 4)), "retângulos afastados não se tocam")
 	check(not Rules.rects_touch(Rect2(0, 0, 4, 4), Rect2(4, 4, 4, 4)), "só o canto em comum não conta")
+	if FileAccess.file_exists(gs.timings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.timings_path))
+	gs.free()
+
+
+func test_sections() -> void:
+	print("Seções de prateleira")
+	var gs = GameStateScript.new()
+	gs.timings_path = "user://test_timings.csv"
+	gs._ready()
+	check(Rules.sections_allowed(false, 6, 1) == 1 and Rules.sections_allowed(true, 6, 1) == 6, "seções permitidas dependem do Depósito")
+	check(Rules.completes_section(199, 200) and not Rules.completes_section(200, 200), "vaga 199 fecha a seção 0")
+	check(Rules.corridor_origin(2) == Vector3(-12, 0, 8) and Rules.corridor_entry(2) == Vector3(-10.8, 0, 9), "origem e entrada do corredor")
+	gs.coins = 1000
+	check(not gs.try_buy_section(1, 2) and gs.sections[2] == 1, "sem Depósito: não compra seção")
+	gs.zones_unlocked.append("deposito")
+	var added := []
+	gs.section_added.connect(func(c): added.append(c))
+	check(gs.try_buy_section(1, 2) and gs.sections[2] == 2 and gs.coins == 960 and gs.shelf_capacity(2) == 400, "2ª seção custa 40 e soma 200 vagas")
+	check(added == [2], "emite section_added(2)")
+	check(gs.price_section(2) == 60 and gs.price_section(0) == 40, "preço da seção é por categoria")
+	for i in 4:
+		gs.try_buy_section(1, 2)
+	check(not gs.try_buy_section(1, 2) and gs.sections[2] == 6, "máximo de 6 seções")
 	if FileAccess.file_exists(gs.timings_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.timings_path))
 	gs.free()
