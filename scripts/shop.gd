@@ -10,15 +10,18 @@ const MACHINES := ["washer", "conveyor", "sorter", "arm", "bin"]
 @export var player: Node
 
 @onready var rows: VBoxContainer = $Panel/Margin/Box/Rows
+var entries: Array[Dictionary] = []
+
 @onready var close_button: Button = $Panel/Margin/Box/Close
 
 
 func _ready() -> void:
 	close_button.pressed.connect(close)
-	GameState.purchased.connect(func(_item, _cost): _rebuild())
+	_build_rows()
+	GameState.purchased.connect(func(_item, _cost): _refresh())
 	var timer := Timer.new()
 	timer.wait_time = 0.5
-	timer.timeout.connect(_rebuild)
+	timer.timeout.connect(_refresh)
 	add_child(timer)
 	timer.start()
 
@@ -32,7 +35,7 @@ func open() -> void:
 		return
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_rebuild()
+	_refresh()
 
 
 func close() -> void:
@@ -49,33 +52,38 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _rebuild() -> void:
-	if not visible:
-		return
-	for child in rows.get_children():
-		rows.remove_child(child)
-		child.queue_free()
+# As linhas são criadas uma vez e só atualizadas: trocar um botão entre o
+# aperto e a soltura do mouse faria o clique se perder.
+func _build_rows() -> void:
 	for item in UPGRADES:
-		var level := GameState.upgrade_level(item)
-		var max_level: int = GameState.config.get_value("costs", item)[2]
-		var can := Rules.can_buy(level, max_level) and GameState.coins >= GameState.price(item)
-		_add_row(Rules.shop_label(item, level, max_level, GameState.price(item), true), can, func(): GameState.try_buy(player.PLAYER_ID, item))
+		_add_row(item, true, func(): GameState.try_buy(player.PLAYER_ID, item))
 	for item in MACHINES:
-		var can := GameState.coins >= GameState.price(item)
-		_add_row(Rules.shop_label(item, 0, 0, GameState.price(item), false), can, func():
+		_add_row(item, false, func():
 			close()
 			place_requested.emit(item))
 
 
-func _add_row(text: String, enabled: bool, on_press: Callable) -> void:
+func _add_row(item: String, is_upgrade: bool, on_press: Callable) -> void:
 	var row := HBoxContainer.new()
 	var label := Label.new()
-	label.text = text
 	label.custom_minimum_size.x = 360
 	var button := Button.new()
 	button.text = "Comprar"
-	button.disabled = not enabled
 	button.pressed.connect(on_press)
 	row.add_child(label)
 	row.add_child(button)
 	rows.add_child(row)
+	entries.append({item = item, is_upgrade = is_upgrade, label = label, button = button})
+
+
+func _refresh() -> void:
+	if not visible:
+		return
+	for entry in entries:
+		var item: String = entry.item
+		var price := GameState.price(item)
+		var level := GameState.upgrade_level(item)
+		var max_level: int = GameState.config.get_value("costs", item)[2]
+		var buyable := Rules.can_buy(level, max_level) if entry.is_upgrade else true
+		entry.label.text = Rules.shop_label(item, level, max_level, price, entry.is_upgrade)
+		entry.button.disabled = not (buyable and GameState.coins >= price)
