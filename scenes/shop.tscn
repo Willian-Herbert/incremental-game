@@ -1,0 +1,38 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/shop.gd" id="1_shop"]
+
+[node name="Shop" type="CanvasLayer"]
+visible = false
+script = ExtResource("1_shop")
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="Box" type="VBoxContainer" parent="Panel/Margin"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Panel/Margin/Box"]
+layout_mode = 2
+text = "LOJA"
+horizontal_alignment = 1
+
+[node name="Rows" type="VBoxContainer" parent="Panel/Margin/Box"]
+layout_mode = 2
+
+[node name="Close" type="Button" parent="Panel/Margin/Box"]
+layout_mode = 2
+text = "Fechar"

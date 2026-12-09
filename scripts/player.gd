@@ -11,6 +11,8 @@ const PLAYER_ID := 1
 @onready var ray: RayCast3D = $Camera/Ray
 @onready var hand: MeshInstance3D = $Camera/Hand
 
+@export var shop: Node
+
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed: float
 var jump_velocity: float
@@ -18,6 +20,7 @@ var mouse_sensitivity: float
 var bench_restore_time: float
 var magnet_timer := 0.0
 var clean_progress := 0.0  # 0 a 1, lido pelo HUD
+var placing := ""  # tipo de máquina sendo posicionada; a Tarefa 7 implementa
 
 
 func _ready() -> void:
@@ -33,6 +36,9 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Com a loja aberta ela cuida do Esc; aqui nada pode recapturar o mouse nem interagir.
+	if _shop_open():
+		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if event is InputEventMouseMotion and captured:
 		rotate_y(-event.relative.x * mouse_sensitivity)
@@ -49,11 +55,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
-	elif Input.is_action_just_pressed("jump"):
+	elif Input.is_action_just_pressed("jump") and not _shop_open():
 		velocity.y = jump_velocity
 
 	# get_vector devolve (x, y) de -1 a 1; y negativo = para frente.
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var input := Vector2.ZERO if _shop_open() else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := transform.basis * Vector3(input.x, 0, input.y)
 	var current_speed: float = speed * pow(GameState.config.get_value("upgrades", "walk_factor") as float, GameState.upgrade_level("walk_speed"))
 	velocity.x = direction.x * current_speed
@@ -66,7 +72,7 @@ func _physics_process(delta: float) -> void:
 ## Segurar E mirando na bancada com algum objeto sujo na mão enche a barra.
 func _update_cleaning(delta: float) -> void:
 	var target := _target()
-	var cleaning := Input.is_action_pressed("interact") and target != null and target.is_in_group("bench") and _has_dirty_item()
+	var cleaning := not _shop_open() and Input.is_action_pressed("interact") and target != null and target.is_in_group("bench") and _has_dirty_item()
 	if not cleaning:
 		clean_progress = 0.0
 		return
@@ -85,13 +91,21 @@ func _has_dirty_item() -> bool:
 ## Com o ímã, segurar E mirando na pilha pega um objeto a cada intervalo.
 func _update_magnet(delta: float) -> void:
 	var target := _target()
-	if GameState.upgrade_level("magnet") == 0 or target == null or not target.has_meta("object_id") or not Input.is_action_pressed("interact"):
+	if _shop_open() or GameState.upgrade_level("magnet") == 0 or target == null or not target.has_meta("object_id") or not Input.is_action_pressed("interact"):
 		magnet_timer = 0.0
 		return
 	magnet_timer += delta
 	if magnet_timer >= GameState.config.get_value("upgrades", "magnet_interval") as float:
 		magnet_timer = 0.0
 		GameState.try_pick(PLAYER_ID, target.get_meta("object_id"))
+
+
+func _shop_open() -> bool:
+	return shop != null and shop.is_open()
+
+
+func start_placing(type: String) -> void:
+	placing = type
 
 
 ## O que está no centro da tela (ou null).
@@ -108,6 +122,8 @@ func _interact() -> void:
 		GameState.try_pick(PLAYER_ID, target.get_meta("object_id"))
 	elif target.is_in_group("fence"):
 		GameState.try_buy_zone(PLAYER_ID, target.get_meta("zone"))
+	elif target.is_in_group("terminal"):
+		shop.open()
 	elif target.is_in_group("section_sign"):
 		GameState.try_buy_section(PLAYER_ID, target.get_meta("category"))
 	elif stack.is_empty():

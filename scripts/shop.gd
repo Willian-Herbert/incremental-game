@@ -1,0 +1,81 @@
+extends CanvasLayer
+## Painel da loja: compra upgrades e pede para posicionar máquinas.
+
+signal place_requested(type: String)
+
+const Rules = preload("res://scripts/rules.gd")
+const UPGRADES := ["carry", "clean_speed", "highlight", "magnet", "walk_speed"]
+const MACHINES := ["washer", "conveyor", "sorter", "arm", "bin"]
+
+@export var player: Node
+
+@onready var rows: VBoxContainer = $Panel/Margin/Box/Rows
+@onready var close_button: Button = $Panel/Margin/Box/Close
+
+
+func _ready() -> void:
+	close_button.pressed.connect(close)
+	GameState.purchased.connect(func(_item, _cost): _rebuild())
+	var timer := Timer.new()
+	timer.wait_time = 0.5
+	timer.timeout.connect(_rebuild)
+	add_child(timer)
+	timer.start()
+
+
+func is_open() -> bool:
+	return visible
+
+
+func open() -> void:
+	if visible:
+		return
+	visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_rebuild()
+
+
+func close() -> void:
+	if not visible:
+		return
+	visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+# Esc é tratado aqui e consumido, para o jogador não soltar o mouse de novo.
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		close()
+		get_viewport().set_input_as_handled()
+
+
+func _rebuild() -> void:
+	if not visible:
+		return
+	for child in rows.get_children():
+		rows.remove_child(child)
+		child.queue_free()
+	for item in UPGRADES:
+		var level := GameState.upgrade_level(item)
+		var max_level: int = GameState.config.get_value("costs", item)[2]
+		var can := Rules.can_buy(level, max_level) and GameState.coins >= GameState.price(item)
+		_add_row(Rules.shop_label(item, level, max_level, GameState.price(item), true), can, func(): GameState.try_buy(player.PLAYER_ID, item))
+	for item in MACHINES:
+		var can := GameState.coins >= GameState.price(item)
+		_add_row(Rules.shop_label(item, 0, 0, GameState.price(item), false), can, func():
+			close()
+			place_requested.emit(item))
+
+
+func _add_row(text: String, enabled: bool, on_press: Callable) -> void:
+	var row := HBoxContainer.new()
+	var label := Label.new()
+	label.text = text
+	label.custom_minimum_size.x = 360
+	var button := Button.new()
+	button.text = "Comprar"
+	button.disabled = not enabled
+	button.pressed.connect(on_press)
+	row.add_child(label)
+	row.add_child(button)
+	rows.add_child(row)

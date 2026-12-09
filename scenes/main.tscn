@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="3_hud"]
 [ext_resource type="Script" path="res://scripts/shelf.gd" id="4_shelf"]
 [ext_resource type="Script" path="res://scripts/zones.gd" id="5_zones"]
+[ext_resource type="PackedScene" path="res://scenes/shop.tscn" id="6_shop"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 
@@ -45,6 +46,12 @@ size = Vector3(1.6, 0.9, 0.8)
 
 [sub_resource type="BoxShape3D" id="bench_shape"]
 size = Vector3(1.6, 0.9, 0.8)
+
+[sub_resource type="BoxMesh" id="terminal_mesh"]
+size = Vector3(0.8, 1.2, 0.6)
+
+[sub_resource type="BoxShape3D" id="terminal_shape"]
+size = Vector3(0.8, 1.2, 0.6)
 
 [node name="Main" type="Node3D"]
 
@@ -100,8 +107,9 @@ mesh = SubResource("wall_mesh")
 [node name="Collision" type="CollisionShape3D" parent="WallWest"]
 shape = SubResource("wall_shape")
 
-[node name="Player" parent="." instance=ExtResource("1_player")]
+[node name="Player" parent="." node_paths=PackedStringArray("shop") instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 18)
+shop = NodePath("../Shop")
 
 [node name="Pile" type="Node3D" parent="."]
 script = ExtResource("2_pile")
@@ -110,6 +118,9 @@ script = ExtResource("2_pile")
 script = ExtResource("5_zones")
 
 [node name="HUD" parent="." node_paths=PackedStringArray("player") instance=ExtResource("3_hud")]
+player = NodePath("../Player")
+
+[node name="Shop" parent="." node_paths=PackedStringArray("player") instance=ExtResource("6_shop")]
 player = NodePath("../Player")
 
 [node name="ShelfCube" type="StaticBody3D" parent="."]
@@ -146,3 +157,20 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 text = "BANCADA (segure E)"
 font_size = 64
 outline_size = 12
+
+[node name="Terminal" type="StaticBody3D" parent="." groups=["terminal"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0.6, 12)
+
+[node name="Mesh" type="MeshInstance3D" parent="Terminal"]
+mesh = SubResource("terminal_mesh")
+
+[node name="Collision" type="CollisionShape3D" parent="Terminal"]
+shape = SubResource("terminal_shape")
+
+[node name="Label" type="Label3D" parent="Terminal"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+text = "LOJA (E)"
+font_size = 64
+outline_size = 12
+
+[connection signal="place_requested" from="Shop" to="Player" method="start_placing"]

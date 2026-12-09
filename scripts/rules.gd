@@ -100,3 +100,12 @@ static func color_of(obj: Dictionary) -> Color:
 	if not obj.clean:
 		return DIRTY_COLOR
 	return RARE_COLOR if obj.rare else CATEGORY_COLORS[obj.category]
+
+
+## Texto de uma linha da loja; só upgrades têm nível.
+static func shop_label(item: String, level: int, max_level: int, price: int, is_upgrade: bool) -> String:
+	var name: String = ITEM_NAMES[item]
+	if not is_upgrade:
+		return "%s — %d moedas" % [name, price]
+	var cost_text := "%d moedas" % price if can_buy(level, max_level) else "Nível máximo"
+	return "%s — nível %d — %s" % [name, level, cost_text]

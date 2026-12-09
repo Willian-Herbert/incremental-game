@@ -85,6 +85,9 @@ func test_economy_rules() -> void:
 	check(Rules.can_buy(99, 0), "0 = sem limite")
 	check(Rules.carry_capacity([1, 3, 5, 10], 0) == 1 and Rules.carry_capacity([1, 3, 5, 10], 3) == 10, "capacidade da mão por nível")
 	check(Rules.ITEM_NAMES.size() == 14, "todo item tem nome")
+	check(Rules.shop_label("carry", 2, 3, 40, true) == "Carregar mais — nível 2 — 40 moedas", "linha de upgrade mostra nível e preço")
+	check(Rules.shop_label("carry", 3, 3, 40, true) == "Carregar mais — nível 3 — Nível máximo", "linha de upgrade no máximo")
+	check(Rules.shop_label("washer", 0, 0, 25, false) == "Lavadora — 25 moedas", "linha de máquina só mostra preço")
 
 
 func test_game_state() -> void:
