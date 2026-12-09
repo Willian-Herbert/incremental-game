@@ -125,9 +125,20 @@ func _build_section(section: int) -> void:
 	material.emission = color
 	_section_materials.append(material)
 	_bonus_glow.append(false)
-	_add_box(Vector3(0.05, height, _section_length + 0.1), Vector3(-DEPTH / 2, height / 2, z_mid), Shapes.material(color.darkened(0.4)))
+	var side := SurfaceTool.new()
+	_append_box(side, Vector3(0.05, height, _section_length + 0.1), Vector3(-DEPTH / 2, height / 2, z_mid))
+	var planks := SurfaceTool.new()
 	for row in _rows + 1:
-		_add_box(Vector3(DEPTH, PLANK, _section_length + 0.1), Vector3(0, row * SLOT + PLANK / 2, z_mid), material)
+		_append_box(planks, Vector3(DEPTH, PLANK, _section_length + 0.1), Vector3(0, row * SLOT + PLANK / 2, z_mid))
+	# Uma malha por seção em vez de uma por tábua: menos chamadas de desenho, nas sombras também.
+	var mesh := ArrayMesh.new()
+	side.commit(mesh)
+	planks.commit(mesh)
+	mesh.surface_set_material(0, Shapes.material(color.darkened(0.4)))
+	mesh.surface_set_material(1, material)
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	add_child(instance)
 	var collision := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(DEPTH, height, _section_length)
@@ -137,14 +148,10 @@ func _build_section(section: int) -> void:
 	_refresh_glow()
 
 
-func _add_box(size: Vector3, pos: Vector3, material: Material) -> void:
+func _append_box(tool: SurfaceTool, size: Vector3, pos: Vector3) -> void:
 	var box := BoxMesh.new()
 	box.size = size
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = box
-	mesh.material_override = material
-	mesh.position = pos
-	add_child(mesh)
+	tool.append_from(box, 0, Transform3D(Basis(), pos))
 
 
 ## A placa fica na ponta que cresce, na altura dos olhos, no meio do corredor de passagem.
