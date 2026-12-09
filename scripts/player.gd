@@ -106,6 +106,8 @@ func _interact() -> void:
 	var stack := GameState.held_items(PLAYER_ID)
 	if target.has_meta("object_id"):
 		GameState.try_pick(PLAYER_ID, target.get_meta("object_id"))
+	elif target.is_in_group("fence"):
+		GameState.try_buy_zone(PLAYER_ID, target.get_meta("zone"))
 	elif stack.is_empty():
 		return
 	elif target.is_in_group("shelf"):

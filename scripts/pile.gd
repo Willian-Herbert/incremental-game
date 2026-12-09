@@ -10,6 +10,9 @@ const Rules = preload("res://scripts/rules.gd")
 const Shapes = preload("res://scripts/shapes.gd")
 const HIDDEN := Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)  # escala zero = invisível
 
+const OBJECTS_LAYER := 2
+const NAVIGATION_BLOCKER_LAYER := 4  # bit da camada 3
+
 var _multimeshes: Array[MultiMesh] = []
 var _instance := {}  # id do objeto -> índice dele no MultiMesh da categoria
 var _bodies := {}    # id do objeto -> StaticBody3D (pilha ou chão)
@@ -37,8 +40,26 @@ func _ready() -> void:
 		add_child(mmi)
 		_multimeshes.append(mm)
 
+	_add_navigation_blocker()
 	GameState.object_picked.connect(_on_object_picked)
 	GameState.object_dropped.connect(_on_object_dropped)
+
+
+## Os corpos dos objetos não impedem a navegação dos auxiliares (a pilha é um monte, não um
+## obstáculo por objeto); este cilindro invisível faz o desvio do monte inteiro.
+func _add_navigation_blocker() -> void:
+	var blocker := StaticBody3D.new()
+	blocker.collision_layer = NAVIGATION_BLOCKER_LAYER
+	blocker.collision_mask = 0
+	var shape := CylinderShape3D.new()
+	shape.radius = GameState.config.get_value("pile", "radius")
+	shape.height = GameState.config.get_value("pile", "height")
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	blocker.add_child(collision)
+	var center: Vector3 = GameState.config.get_value("pile", "center")
+	blocker.position = center + Vector3.UP * shape.height / 2.0
+	add_child(blocker)
 
 
 func _add_body(id: int) -> StaticBody3D:
@@ -48,6 +69,7 @@ func _add_body(id: int) -> StaticBody3D:
 	collision.shape = Shapes.shape(obj.category)
 	body.add_child(collision)
 	body.transform = obj.transform
+	body.collision_layer = OBJECTS_LAYER
 	body.set_meta("object_id", id)  # o jogador lê isso ao mirar
 	add_child(body)
 	_bodies[id] = body

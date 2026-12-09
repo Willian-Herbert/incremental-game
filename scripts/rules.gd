@@ -52,6 +52,17 @@ const ITEM_NAMES: Dictionary = {
 }
 
 
+## Dois retângulos se tocam se dividem um trecho de lado; só o canto em comum não conta.
+static func rects_touch(a: Rect2, b: Rect2) -> bool:
+	if a.intersects(b):
+		return false  # sobrepostos, não vizinhos
+	var x_gap: float = maxf(a.position.x - b.end.x, b.position.x - a.end.x)
+	var y_gap: float = maxf(a.position.y - b.end.y, b.position.y - a.end.y)
+	var x_overlap: float = minf(a.end.x, b.end.x) - maxf(a.position.x, b.position.x)
+	var y_overlap: float = minf(a.end.y, b.end.y) - maxf(a.position.y, b.position.y)
+	return (is_zero_approx(x_gap) and y_overlap > 0.0) or (is_zero_approx(y_gap) and x_overlap > 0.0)
+
+
 ## Preço do próximo nível: base × crescimento^n, arredondado.
 static func cost(base: float, growth: float, n: int) -> int:
 	return roundi(base * pow(growth, n))

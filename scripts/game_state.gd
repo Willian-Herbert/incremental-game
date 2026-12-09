@@ -18,6 +18,7 @@ signal held_changed(player_id: int)
 signal message(text: String)
 signal purchased(item: String, cost: int)
 signal section_completed(category: int, section: int)
+signal zone_unlocked(zone: String)
 
 var config := ConfigFile.new()
 ## Um Dictionary por objeto: category, rare, clean, where, transform, slot.
@@ -33,6 +34,8 @@ var pile_count := 0
 var sections: Array = [1, 1, 1, 1, 1]
 ## id do item -> quantas vezes foi comprado. Global à oficina, como as moedas.
 var purchases := {}
+## Zonas abertas; as outras ficam atrás de cercas até serem compradas.
+var zones_unlocked: Array = ["oficina"]
 var play_time := 0.0
 var timings_path := "user://timings.csv"
 
@@ -49,12 +52,13 @@ func _ready() -> void:  # autoloads ficam prontos antes da cena principal
 	generate_pile()
 
 
-## Gera os objetos sujos num monte em volta da origem.
+## Gera os objetos sujos num monte em volta de [pile] center.
 func generate_pile() -> void:
 	var count: int = config.get_value("pile", "count")
 	var chance: float = config.get_value("pile", "rare_chance")
 	var radius: float = config.get_value("pile", "radius")
 	var height: float = config.get_value("pile", "height")
+	var center: Vector3 = config.get_value("pile", "center")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = config.get_value("pile", "seed")
 	objects.clear()
@@ -69,7 +73,7 @@ func generate_pile() -> void:
 			rare = Rules.roll_rare(rng, chance),
 			clean = false,
 			where = Where.PILE,
-			transform = Transform3D(Basis.from_euler(rot), Vector3(cos(angle) * distance, y, sin(angle) * distance)),
+			transform = Transform3D(Basis.from_euler(rot), center + Vector3(cos(angle) * distance, y, sin(angle) * distance)),
 			slot = -1,
 		})
 	pile_count = count
@@ -122,6 +126,24 @@ func refund(item: String, paid: int) -> void:
 
 func try_buy(_player_id: int, item: String) -> bool:
 	return spend(item) >= 0
+
+
+func zone_rect(zone: String) -> Rect2:
+	return config.get_value("zones", zone)
+
+
+## Só dá para comprar uma zona que encosta numa zona já aberta.
+func try_buy_zone(_player_id: int, zone: String) -> bool:
+	if not config.has_section_key("zones", zone) or zones_unlocked.has(zone):
+		return false
+	if not zones_unlocked.any(func(open): return Rules.rects_touch(zone_rect(open), zone_rect(zone))):
+		message.emit("Abra uma zona vizinha primeiro.")
+		return false
+	if spend("zone_" + zone) < 0:
+		return false
+	zones_unlocked.append(zone)
+	zone_unlocked.emit(zone)
+	return true
 
 
 func _log_timing(item: String, cost: int) -> void:

@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/pile.gd" id="2_pile"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="3_hud"]
 [ext_resource type="Script" path="res://scripts/shelf.gd" id="4_shelf"]
+[ext_resource type="Script" path="res://scripts/zones.gd" id="5_zones"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 
@@ -30,10 +31,10 @@ albedo_color = Color(0.8, 0.78, 0.72, 1)
 
 [sub_resource type="BoxMesh" id="wall_mesh"]
 material = SubResource("wall_material")
-size = Vector3(40, 6, 0.3)
+size = Vector3(40, 10, 0.3)
 
 [sub_resource type="BoxShape3D" id="wall_shape"]
-size = Vector3(40, 6, 0.3)
+size = Vector3(40, 10, 0.3)
 
 [sub_resource type="StandardMaterial3D" id="bench_material"]
 albedo_color = Color(0.3, 0.45, 0.55, 1)
@@ -64,7 +65,7 @@ mesh = SubResource("floor_mesh")
 shape = SubResource("floor_shape")
 
 [node name="WallNorth" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -20)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, -20)
 
 [node name="Mesh" type="MeshInstance3D" parent="WallNorth"]
 mesh = SubResource("wall_mesh")
@@ -73,7 +74,7 @@ mesh = SubResource("wall_mesh")
 shape = SubResource("wall_shape")
 
 [node name="WallSouth" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 20)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 20)
 
 [node name="Mesh" type="MeshInstance3D" parent="WallSouth"]
 mesh = SubResource("wall_mesh")
@@ -82,7 +83,7 @@ mesh = SubResource("wall_mesh")
 shape = SubResource("wall_shape")
 
 [node name="WallEast" type="StaticBody3D" parent="."]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 3, 0)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 20, 5, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="WallEast"]
 mesh = SubResource("wall_mesh")
@@ -91,7 +92,7 @@ mesh = SubResource("wall_mesh")
 shape = SubResource("wall_shape")
 
 [node name="WallWest" type="StaticBody3D" parent="."]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -20, 3, 0)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -20, 5, 0)
 
 [node name="Mesh" type="MeshInstance3D" parent="WallWest"]
 mesh = SubResource("wall_mesh")
@@ -100,41 +101,44 @@ mesh = SubResource("wall_mesh")
 shape = SubResource("wall_shape")
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 18)
 
 [node name="Pile" type="Node3D" parent="."]
 script = ExtResource("2_pile")
+
+[node name="Zones" type="Node3D" parent="."]
+script = ExtResource("5_zones")
 
 [node name="HUD" parent="." node_paths=PackedStringArray("player") instance=ExtResource("3_hud")]
 player = NodePath("../Player")
 
 [node name="ShelfCube" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, -16)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -17, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 0
 
 [node name="ShelfSphere" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, -16)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -11.5, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 1
 
 [node name="ShelfCylinder" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -16)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -6, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 2
 
 [node name="ShelfCone" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -16)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 6, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 3
 
 [node name="ShelfTorus" type="StaticBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -16)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 11.5, 0, 19.5)
 script = ExtResource("4_shelf")
 category = 4
 
 [node name="Bench" type="StaticBody3D" parent="." groups=["bench"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.45, 10)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0.45, 12)
 
 [node name="Mesh" type="MeshInstance3D" parent="Bench"]
 mesh = SubResource("bench_mesh")

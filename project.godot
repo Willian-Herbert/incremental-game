@@ -23,6 +23,12 @@ GameState="*res://scripts/game_state.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 
+[layer_names]
+
+3d_physics/layer_1="world"
+3d_physics/layer_2="objects"
+3d_physics/layer_3="navigation_blocker"
+
 [input]
 
 move_forward={

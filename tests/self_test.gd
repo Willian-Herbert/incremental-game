@@ -25,6 +25,7 @@ func _init() -> void:
 	test_economy_rules()
 	test_purchases_and_stack()
 	test_section_bonus()
+	test_zones()
 	print("%d falha(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -174,4 +175,31 @@ func test_section_bonus() -> void:
 	var expected_coins: int = Rules.coin_value(gs.objects[0].rare, 1, 50) + 50
 	check(gs.store_object(0, Transform3D()) == "" and gs.coins == expected_coins, "última vaga da seção paga o bônus de 50")
 	check(completed == [[cat, 0]], "emite section_completed(cat, 0)")
+	gs.free()
+
+
+func test_zones() -> void:
+	print("Zonas compráveis")
+	var gs = GameStateScript.new()
+	gs.timings_path = "user://test_timings.csv"
+	gs._ready()
+	gs.coins = 99
+	check(not gs.try_buy_zone(1, "deposito") and gs.zones_unlocked == ["oficina"], "zona sem moedas: recusa")
+	gs.coins = 100
+	var unlocked := []
+	gs.zone_unlocked.connect(func(z): unlocked.append(z))
+	check(gs.try_buy_zone(1, "deposito") and gs.coins == 0 and gs.zones_unlocked.has("deposito"), "compra o Depósito por 100")
+	check(unlocked == ["deposito"], "emite zone_unlocked")
+	gs.coins = 1000
+	check(not gs.try_buy_zone(1, "deposito") and gs.coins == 1000, "não compra a mesma zona duas vezes")
+	check(gs.zone_rect("linha") == Rect2(-4, -20, 24, 22), "retângulo da zona vem do config")
+	check(gs.objects[0].transform.origin.distance_to(Vector3(8, gs.objects[0].transform.origin.y, 11)) <= 6.01, "pilha gerada em volta do centro do config")
+	check(not gs.try_buy_zone(1, "inexistente") and gs.coins == 1000, "zona desconhecida: recusa")
+	gs.zones_unlocked = []
+	check(not gs.try_buy_zone(1, "linha") and gs.coins == 1000, "zona sem vizinha aberta: recusa e não cobra")
+	check(Rules.rects_touch(Rect2(0, 0, 4, 4), Rect2(4, 1, 4, 4)), "retângulos que dividem um lado se tocam")
+	check(not Rules.rects_touch(Rect2(0, 0, 4, 4), Rect2(5, 0, 4, 4)), "retângulos afastados não se tocam")
+	check(not Rules.rects_touch(Rect2(0, 0, 4, 4), Rect2(4, 4, 4, 4)), "só o canto em comum não conta")
+	if FileAccess.file_exists(gs.timings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.timings_path))
 	gs.free()
