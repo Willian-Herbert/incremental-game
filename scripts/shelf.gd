@@ -3,7 +3,7 @@ extends StaticBody3D
 ##
 ## Os objetos guardados viram instâncias de um MultiMesh (1 chamada de desenho
 ## por prateleira, sem física). Ao guardar, uma cópia temporária voa da mão até
-## a vaga com um tween; quando chega, a instância da vaga aparece.
+## a vaga com um tween; quando chega, a instância da vaga aparece e toca um som.
 
 const Rules = preload("res://scripts/rules.gd")
 const Shapes = preload("res://scripts/shapes.gd")
@@ -17,6 +17,7 @@ const DEPTH := 0.5
 var _multimesh := MultiMesh.new()
 var _slot_positions: Array[Vector3] = []
 var _snap_time: float
+var _sound := AudioStreamPlayer3D.new()
 
 
 func _ready() -> void:
@@ -63,6 +64,10 @@ func _ready() -> void:
 	instances.material_override = Shapes.instance_color_material()
 	add_child(instances)
 
+	_sound.stream = _snap_sound()
+	_sound.max_polyphony = 4
+	add_child(_sound)
+
 	GameState.object_stored.connect(_on_object_stored)
 
 
@@ -92,4 +97,27 @@ func _on_object_stored(id: int, slot: int, from: Transform3D) -> void:
 	tween.tween_callback(func():
 		_multimesh.set_instance_color(slot, color)
 		_multimesh.visible_instance_count = maxi(_multimesh.visible_instance_count, slot + 1)
+		_sound.position = _slot_positions[slot]
+		_sound.pitch_scale = 1.5 if obj.rare else randf_range(0.9, 1.1)
+		_sound.play()
 		flying.queue_free())
+
+
+# shortcut: som provisório gerado em código (um "plim" que cai de tom); troque por um arquivo .ogg quando houver arte sonora.
+static func _snap_sound() -> AudioStreamWAV:
+	const RATE := 44100
+	const SECONDS := 0.12
+	var samples := int(RATE * SECONDS)
+	var data := PackedByteArray()
+	data.resize(samples * 2)  # 16 bits por amostra
+	var phase := 0.0
+	for i in samples:
+		var t := float(i) / samples
+		phase += TAU * lerpf(1200.0, 700.0, t) / RATE
+		var volume := exp(-6.0 * t) * 0.5
+		data.encode_s16(i * 2, int(sin(phase) * volume * 32767))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.data = data
+	return wav

@@ -65,7 +65,7 @@ scripts/rules.gd       regras puras (testáveis): prateleira aceita?, moedas, ra
 scripts/shapes.gd      malhas, colisões e materiais compartilhados
 scripts/player.gd      movimento em primeira pessoa e interação (tecla E)
 scripts/pile.gd        desenha a pilha (MultiMesh) e os objetos soltos no chão
-scripts/shelf.gd       prateleira de uma categoria: vagas, encaixe animado
+scripts/shelf.gd       prateleira de uma categoria: vagas, encaixe animado e som
 scripts/hud.gd         atualiza a interface
 tests/self_test.gd     autoteste
 ```
