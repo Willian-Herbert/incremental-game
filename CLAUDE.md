@@ -20,7 +20,7 @@ Rode todas as validações e só entregue se passarem:
 & "$HOME\Desktop\Godot_v4.7.2-stable_win64.exe" --headless --path . --quit-after 60
 ```
 
-O primeiro é o autoteste (tem que sair com código 0). O segundo roda a cena principal e não pode imprimir `SCRIPT ERROR` nem `ERROR`.
+O primeiro é o autoteste (tem que sair com código 0 e a última linha `0 falha(s)`). Ele sai com 0 mesmo quando imprime um `SCRIPT ERROR`, então procure `ERROR` também na saída dele. O segundo roda a cena principal e não pode imprimir `SCRIPT ERROR` nem `ERROR`.
 
 ### Documentação de progresso
 Ao terminar uma entrega, atualize em `docs/`:
@@ -30,5 +30,6 @@ Ao terminar uma entrega, atualize em `docs/`:
 
 ## Arquitetura
 - Todo o estado do jogo (objetos, prateleiras, mãos, moedas) fica em `scripts/game_state.gd` (autoload `GameState`), por causa do coop futuro. Os outros nós só leem o estado e fazem pedidos com o id do jogador.
+- Máquinas e auxiliares ficam no autoload `Factory` (`scripts/factory.gd`), com a simulação independente de nós. `SaveGame` (`scripts/save_game.gd`) só serializa o estado de `GameState` e `Factory`; fica desligado em execução headless.
 - Regras puras ficam em `scripts/rules.gd` e têm teste em `tests/self_test.gd`.
 - Valores de jogo ficam em `config/game.cfg`, nunca soltos no código.
