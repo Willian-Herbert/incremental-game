@@ -40,6 +40,10 @@ func _ready() -> void:
 		add_child(mmi)
 		_multimeshes.append(mm)
 
+	for id in GameState.objects.size():
+		if GameState.objects[id].where == GameState.Where.FLOOR:
+			_on_object_dropped(id)
+
 	_add_navigation_blocker()
 	GameState.object_picked.connect(_on_object_picked)
 	GameState.object_dropped.connect(_on_object_dropped)

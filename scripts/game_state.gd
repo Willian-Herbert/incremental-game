@@ -59,6 +59,20 @@ func _ready() -> void:  # autoloads ficam prontos antes da cena principal
 	generate_pile()
 
 
+## Volta tudo ao início de um jogo novo. A configuração fica.
+func reset() -> void:
+	shelves = [[], [], [], [], []]
+	held = {}
+	coins = 0
+	sections = [1, 1, 1, 1, 1]
+	purchases = {}
+	zones_unlocked = ["oficina"]
+	play_time = 0.0
+	_pile_order.clear()
+	_pile_next = 0
+	generate_pile()
+
+
 ## Gera os objetos sujos num monte em volta de [pile] center.
 func generate_pile() -> void:
 	var count: int = config.get_value("pile", "count")

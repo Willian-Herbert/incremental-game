@@ -6,6 +6,7 @@ extends SceneTree
 const Rules = preload("res://scripts/rules.gd")
 const GameStateScript = preload("res://scripts/game_state.gd")
 const FactoryScript = preload("res://scripts/factory.gd")
+const SaveGameScript = preload("res://scripts/save_game.gd")
 
 var failures := 0
 
@@ -32,6 +33,10 @@ func _init() -> void:
 	test_factory()
 	test_factory_backpressure()
 	test_helpers()
+	test_reset()
+	test_save()
+	test_save_all_places()
+	test_save_file()
 	print("%d falha(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -536,4 +541,209 @@ func test_helpers() -> void:
 	check(f.helpers[h].phase == "idle" and gs.objects[id].where == gs.Where.FLOOR and messages.size() == 1 and gs.objects[id].transform.origin.distance_to(Rules.corridor_entry(gs.objects[id].category)) < 1.0, "desistir em to_shelf: objeto no chão perto da entrada, com aviso")
 	f.helper_gave_up(h)
 	check(messages.size() == 1, "desistir parado não faz nada")
+	_cleanup_factory(gs, f)
+
+
+func _save_game_for(gs, f) -> Node:
+	var sg = SaveGameScript.new()
+	sg.gs = gs
+	sg.factory = f
+	sg.save_path = "user://test_save.json"
+	return sg
+
+
+func _where_counts(gs) -> Array:
+	var counts := [0, 0, 0, 0, 0, 0]
+	for obj in gs.objects:
+		counts[obj.where] += 1
+	return counts
+
+
+func _fresh_pair() -> Array:
+	var gs2 = GameStateScript.new()
+	gs2.timings_path = "user://test_timings.csv"
+	gs2._ready()
+	var f2 = FactoryScript.new()
+	f2.state = gs2
+	f2._ready()
+	return [gs2, f2]
+
+
+## Estado com objetos em todos os lugares, caixa com reserva e dois auxiliares ocupados.
+func _save_scenario(gs, f) -> void:
+	var W = gs.Where
+	f.try_buy_helper(1)
+	f.try_buy_helper(1)
+	var bin_cell := Vector2i(0, 12)
+	f.try_place_machine(1, "bin", bin_cell, 0)
+	f.try_place_machine(1, "washer", Vector2i(1, 12), 1)
+	gs.try_buy(1, "carry")
+	gs.try_buy_section(1, 0)
+	gs.try_pick(1, 0)
+	gs.place_on_floor(1, Transform3D(Basis(), Vector3(1, 0.2, 1)))
+	gs.objects[2].clean = true
+	gs.store_object(2, Transform3D())
+	for id in [3, 4]:
+		gs.objects[id].where = W.MACHINE
+		f.machines[bin_cell].items.append({id = id, t = 0.0})
+	f.machines[bin_cell].items[0].reserved_by = 1
+	gs.objects[5].where = W.MACHINE
+	f.machines[Vector2i(1, 12)].items.append({id = 5, t = 1.5})
+	gs.objects[6].where = W.HELPER
+	f.helpers[1].phase = "to_bin"
+	f.helpers[1].bin = bin_cell
+	f.helpers[1].item = 3
+	f.helpers[1].pos = Vector3(3, 0, 13)
+	f.helpers[1].skipped = {bin_cell: 12.0}
+	f.helpers[2].phase = "to_shelf"
+	f.helpers[2].item = 6
+	f.helpers[2].pos = Vector3(-2, 0, 14)
+	gs.pile_count = _where_counts(gs)[W.PILE]
+	gs.play_time = 77.5
+
+
+func test_reset() -> void:
+	print("Reiniciar o estado")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	_save_scenario(gs, f)
+	gs.take_from_pile()
+	gs.try_buy_zone(1, "deposito")
+	gs.reset()
+	f.reset()
+	var fresh = GameStateScript.new()
+	fresh.timings_path = "user://test_timings.csv"
+	fresh._ready()
+	var fresh_f = FactoryScript.new()
+	fresh_f.state = fresh
+	fresh_f._ready()
+	check(gs.coins == fresh.coins and gs.purchases == fresh.purchases and gs.sections == fresh.sections and gs.zones_unlocked == fresh.zones_unlocked, "economia volta ao início")
+	check(gs.objects == fresh.objects and gs.pile_count == fresh.pile_count and gs.shelves == fresh.shelves and gs.held == fresh.held, "objetos, prateleiras e mãos iguais a um jogo novo")
+	check(gs.play_time == fresh.play_time and gs._pile_sorted == fresh._pile_sorted and gs._pile_next == fresh._pile_next and gs._pile_order.is_empty(), "tempo e cache da pilha zerados")
+	check(f.machines == fresh_f.machines and f.helpers == fresh_f.helpers and f.next_helper_id == fresh_f.next_helper_id, "fábrica volta ao início")
+	var id: int = gs.take_from_pile()
+	check(id == fresh.take_from_pile() and gs.pile_count == fresh.pile_count, "retirar da pilha depois do reset igual a um jogo novo")
+	fresh_f.free()
+	fresh.free()
+	_cleanup_factory(gs, f)
+
+
+func test_save() -> void:
+	print("Salvar e carregar (dados)")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	_save_scenario(gs, f)
+	var sg = _save_game_for(gs, f)
+	var data: Dictionary = sg.to_dict(gs, f)
+	var text := JSON.stringify(JSON.from_native(data))
+	var pair := _fresh_pair()
+	var gs2 = pair[0]
+	var f2 = pair[1]
+	check(sg.apply(gs2, f2, JSON.to_native(JSON.parse_string(text))), "carrega o que salvou")
+	check(gs2.coins == gs.coins and gs2.purchases == gs.purchases and gs2.sections == gs.sections and gs2.zones_unlocked == gs.zones_unlocked, "economia igual")
+	check(gs2.objects.size() == gs.objects.size() and gs2.objects[5].transform.is_equal_approx(gs.objects[5].transform), "objetos iguais")
+	check(f2.machines.keys() == f.machines.keys(), "máquinas iguais (chaves Vector2i preservadas)")
+	check(gs2.shelves == gs.shelves and gs2.play_time == gs.play_time and f2.next_helper_id == f.next_helper_id, "prateleiras, tempo e próximo id de auxiliar iguais")
+	var before: Dictionary = sg.to_dict(gs2, f2)
+	check(not sg.apply(gs2, f2, {"version": 999}), "versão diferente: recusa")
+	check(not sg.apply(gs2, f2, {}), "save vazio: recusa")
+	var broken: Dictionary = data.duplicate()
+	broken.erase("machines")
+	check(not sg.apply(gs2, f2, broken), "falta uma chave: recusa")
+	var bad_objects: Dictionary = JSON.to_native(JSON.parse_string(text))
+	bad_objects.objects[0].erase("where")
+	check(not sg.apply(gs2, f2, bad_objects), "objeto incompleto: recusa")
+	check(sg.to_dict(gs2, f2) == before, "recusar não muda nada")
+	sg.free()
+	f2.free()
+	gs2.free()
+	_cleanup_factory(gs, f)
+
+
+func test_save_all_places() -> void:
+	print("Salvar com objetos em todos os lugares")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	_save_scenario(gs, f)
+	var W = gs.Where
+	var counts_before := _where_counts(gs)
+	var sg = _save_game_for(gs, f)
+	var text := JSON.stringify(JSON.from_native(sg.to_dict(gs, f)))
+	var pair := _fresh_pair()
+	var gs2 = pair[0]
+	var f2 = pair[1]
+	check(sg.apply(gs2, f2, JSON.to_native(JSON.parse_string(text))), "carrega")
+	var counts := _where_counts(gs2)
+	check(counts[W.PILE] == counts_before[W.PILE] and counts[W.SHELF] == counts_before[W.SHELF] and counts[W.MACHINE] == counts_before[W.MACHINE], "pilha, prateleira e máquinas mantêm a contagem")
+	check(counts[W.HAND] == 0 and counts[W.HELPER] == 0 and counts[W.FLOOR] == counts_before[W.FLOOR] + counts_before[W.HAND] + counts_before[W.HELPER], "mão e auxiliares voltam ao chão")
+	check(gs2.objects.size() == gs.objects.size() and gs2.pile_count == counts[W.PILE], "nenhum objeto perdido; pile_count confere")
+	var seen := {}
+	var duplicated := false
+	for cell in f2.machines:
+		for item in f2.machines[cell].items:
+			duplicated = duplicated or seen.has(item.id) or gs2.objects[item.id].where != W.MACHINE
+			seen[item.id] = true
+	for list in gs2.shelves:
+		for id in list:
+			duplicated = duplicated or seen.has(id) or gs2.objects[id].where != W.SHELF
+			seen[id] = true
+	check(not duplicated and seen.size() == counts[W.MACHINE] + counts[W.SHELF], "cada objeto em exatamente um lugar")
+	check(gs2.held.is_empty() or gs2.held_items(1).is_empty(), "mão vazia")
+	var near: bool = Vector2(gs2.objects[6].transform.origin.x, gs2.objects[6].transform.origin.z).distance_to(Vector2(-2, 14)) < 1.5
+	check(gs2.objects[0].where == W.FLOOR and gs2.objects[6].where == W.FLOOR and near, "o que o auxiliar levava cai perto dele")
+	var reserved := false
+	for cell in f2.machines:
+		for item in f2.machines[cell].items:
+			reserved = reserved or item.has("reserved_by")
+	var idle := true
+	for helper in f2.helpers.values():
+		idle = idle and helper.phase == "idle" and helper.item == -1 and helper.skipped.is_empty()
+	check(not reserved and idle and f2.helpers.size() == 2, "reservas limpas e auxiliares parados")
+	check(gs2.coins == gs.coins and gs2.purchases == gs.purchases and gs2.sections == gs.sections and gs2.zones_unlocked == gs.zones_unlocked, "moedas, compras, seções e zonas iguais")
+	f2.try_remove_machine(1, Vector2i(0, 12))
+	f2.step(0.1)
+	var next_id: int = gs2.take_from_pile()
+	check(next_id >= 0 and gs2.objects[next_id].where == W.MACHINE, "retirar da pilha funciona depois de carregar")
+	sg.free()
+	f2.free()
+	gs2.free()
+	_cleanup_factory(gs, f)
+
+
+func test_save_file() -> void:
+	print("Salvar e carregar (arquivo)")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	_save_scenario(gs, f)
+	var sg = _save_game_for(gs, f)
+	var path: String = sg.save_path
+	var abs_path := ProjectSettings.globalize_path(path)
+	sg.save_now()
+	check(FileAccess.file_exists(path), "gravou o arquivo")
+	var pair := _fresh_pair()
+	var gs2 = pair[0]
+	var f2 = pair[1]
+	var sg2 = _save_game_for(gs2, f2)
+	sg2.load_or_new()
+	check(gs2.coins == gs.coins and f2.machines.keys() == f.machines.keys() and f2.helpers.size() == 2, "load_or_new usa o save")
+	var messages: Array = []
+	var pair3 := _fresh_pair()
+	pair3[0].message.connect(func(t): messages.append(t))
+	var sg3 = _save_game_for(pair3[0], pair3[1])
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("{ isto não é json")
+	file.close()
+	sg3.load_or_new()
+	check(messages == ["Save inválido: começando um jogo novo."] and pair3[0].coins == 0 and pair3[1].machines.is_empty(), "arquivo corrompido: jogo novo com aviso")
+	DirAccess.remove_absolute(abs_path)
+	messages.clear()
+	sg3.load_or_new()
+	check(messages.is_empty() and pair3[0].coins == 0, "sem arquivo: jogo novo sem aviso")
+	sg3.free()
+	pair3[1].free()
+	pair3[0].free()
+	sg2.free()
+	f2.free()
+	gs2.free()
+	sg.free()
 	_cleanup_factory(gs, f)

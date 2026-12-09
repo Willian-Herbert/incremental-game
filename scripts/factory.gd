@@ -62,6 +62,14 @@ func _ready() -> void:
 	_skip_seconds = cfg.get_value("helpers", "skip_seconds")
 
 
+func reset() -> void:
+	machines = {}
+	helpers = {}
+	next_helper_id = 1
+	_dirty_warning_left = 0.0
+	_full_warning_left = 0.0
+
+
 func _physics_process(delta: float) -> void:
 	step(delta)
 

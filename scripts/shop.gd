@@ -18,6 +18,7 @@ var entries: Array[Dictionary] = []
 func _ready() -> void:
 	close_button.pressed.connect(close)
 	_build_rows()
+	_build_new_game()
 	GameState.purchased.connect(func(_item, _cost): _refresh())
 	var timer := Timer.new()
 	timer.wait_time = 0.5
@@ -62,6 +63,18 @@ func _build_rows() -> void:
 			close()
 			place_requested.emit(item))
 	_add_row("helper", false, func(): Factory.try_buy_helper(player.PLAYER_ID))
+
+
+func _build_new_game() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.dialog_text = "Apagar o progresso e começar de novo?"
+	dialog.confirmed.connect(SaveGame.new_game)
+	add_child(dialog)
+	var button := Button.new()
+	button.text = "Novo jogo"
+	button.pressed.connect(dialog.popup_centered)
+	close_button.get_parent().add_child(button)
+	close_button.get_parent().move_child(button, close_button.get_index())
 
 
 func _add_row(item: String, is_upgrade: bool, on_press: Callable) -> void:
