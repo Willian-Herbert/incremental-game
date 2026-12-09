@@ -5,6 +5,7 @@ extends SceneTree
 
 const Rules = preload("res://scripts/rules.gd")
 const GameStateScript = preload("res://scripts/game_state.gd")
+const FactoryScript = preload("res://scripts/factory.gd")
 
 var failures := 0
 
@@ -27,6 +28,9 @@ func _init() -> void:
 	test_section_bonus()
 	test_zones()
 	test_sections()
+	test_take_from_pile()
+	test_factory()
+	test_factory_backpressure()
 	print("%d falha(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -231,3 +235,133 @@ func test_sections() -> void:
 	if FileAccess.file_exists(gs.timings_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.timings_path))
 	gs.free()
+
+
+func _factory_for(gs) -> Node:
+	gs.timings_path = "user://test_timings.csv"
+	gs._ready()
+	gs.coins = 100000
+	gs.zones_unlocked = ["oficina", "deposito", "linha"]
+	var f = FactoryScript.new()
+	f.state = gs
+	f._ready()
+	return f
+
+
+func _cleanup_factory(gs, f) -> void:
+	if FileAccess.file_exists(gs.timings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.timings_path))
+	f.free()
+	gs.free()
+
+
+func test_take_from_pile() -> void:
+	print("Retirar da pilha")
+	var gs = GameStateScript.new()
+	gs._ready()
+	var count: int = gs.pile_count
+	var top := -1
+	for id in gs.objects.size():
+		if top < 0 or gs.objects[id].transform.origin.y > gs.objects[top].transform.origin.y:
+			top = id
+	var got: int = gs.take_from_pile()
+	check(got == top and gs.objects[got].where == gs.Where.MACHINE and gs.pile_count == count - 1, "tira o mais alto e baixa o contador")
+	var second: int = gs.take_from_pile()
+	var third_expected := -1
+	for id in gs.objects.size():
+		if gs.objects[id].where == gs.Where.PILE and (third_expected < 0 or gs.objects[id].transform.origin.y > gs.objects[third_expected].transform.origin.y):
+			third_expected = id
+	gs.try_pick(1, third_expected)
+	var third: int = gs.take_from_pile()
+	check(third != third_expected and gs.objects[third].where == gs.Where.MACHINE and third != second, "pula o que o jogador pegou à mão")
+	check(gs.pile_count == count - 4, "contador acompanha mão e máquina")
+	gs.free()
+
+
+func test_factory() -> void:
+	print("Fábrica: máquinas e simulação")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	check(Rules.sorter_output(0, 3, 3) == 1 and Rules.sorter_output(0, 3, 2) == 0, "classificador: filtro sai pela direita")
+	check(Rules.cell_of(Vector3(2.4, 0, -0.2), 1.0) == Vector2i(2, -1), "célula de uma posição")
+	check(f.can_place("arm", Vector2i(-10, -10)) != "", "braço longe da pilha: recusa")
+	check(f.can_place("conveyor", Vector2i(-10, 0)) != "", "célula de corredor reservada: recusa")
+	var coins_start: int = gs.coins
+	check(not f.try_place_machine(1, "conveyor", Vector2i(8, 11), 0) and gs.coins == coins_start, "dentro da pilha: recusa e não cobra")
+	var a := Vector2i(1, 11)
+	check(f.try_place_machine(1, "arm", a, 3), "coloca o braço virado para −X")
+	check(not f.try_place_machine(1, "bin", a, 0), "célula ocupada: recusa")
+	f.try_place_machine(1, "conveyor", a + Vector2i(-1, 0), 3)
+	f.try_place_machine(1, "washer", a + Vector2i(-2, 0), 3)
+	f.try_place_machine(1, "conveyor", a + Vector2i(-3, 0), 3)
+	f.try_place_machine(1, "bin", a + Vector2i(-4, 0), 3)
+	var pile_before: int = gs.pile_count
+	for i in 600:
+		f.step(1.0 / 60)
+	var bin: Dictionary = f.machines[a + Vector2i(-4, 0)]
+	check(bin.items.size() >= 1, "objeto chegou na caixa")
+	check(bin.items.all(func(it): return gs.objects[it.id].clean), "lavadora limpou")
+	check(gs.pile_count < pile_before, "braço tira da pilha")
+	var held_total := 0
+	for c in f.machines:
+		held_total += f.machines[c].items.size()
+	check(held_total == pile_before - gs.pile_count, "nenhum objeto some na linha")
+	var washer_paid: int = f.machines[a + Vector2i(-2, 0)].paid
+	var coins_before: int = gs.coins
+	var in_washer: Array = f.machines[a + Vector2i(-2, 0)].items.map(func(it): return it.id)
+	check(f.try_remove_machine(1, a + Vector2i(-2, 0)) and gs.coins == coins_before + washer_paid, "remover devolve o valor pago")
+	check(in_washer.all(func(id): return gs.objects[id].where == gs.Where.FLOOR), "objetos da máquina removida vão para o chão")
+	check(gs.upgrade_level("washer") == 0, "remover baixa a contagem de preço")
+
+	var sorter_cell := Vector2i(0, 16)
+	f.try_place_machine(1, "sorter", sorter_cell, 0)
+	f.try_place_machine(1, "bin", sorter_cell + Vector2i(0, -1), 0)
+	f.try_place_machine(1, "bin", sorter_cell + Vector2i(1, 0), 0)
+	var sorted_ids: Array = []
+	for i in 4:
+		sorted_ids.append(gs.take_from_pile())
+	f.machines[sorter_cell].filter = gs.objects[sorted_ids[0]].category
+	check(f.try_insert_from_player(1, sorter_cell) == false, "jogador não insere no classificador")
+	for id in sorted_ids:
+		f.machines[sorter_cell].items.clear()
+		f.machines[sorter_cell].items.append({id = id, t = 0.0})
+		for i in 120:
+			f.step(1.0 / 60)
+	var straight: Dictionary = f.machines[sorter_cell + Vector2i(0, -1)]
+	var side: Dictionary = f.machines[sorter_cell + Vector2i(1, 0)]
+	check(straight.items.size() + side.items.size() == 4, "classificador entrega tudo")
+	check(side.items.all(func(it): return gs.objects[it.id].category == f.machines[sorter_cell].filter) and straight.items.all(func(it): return gs.objects[it.id].category != f.machines[sorter_cell].filter), "classificador separa pelo filtro")
+	f.cycle_filter(1, sorter_cell)
+	check(f.machines[sorter_cell].filter == (gs.objects[sorted_ids[0]].category + 1) % 5, "E troca o filtro em ciclo")
+
+	var wcell := Vector2i(3, 5)
+	f.try_place_machine(1, "washer", wcell, 0)
+	var picked: int = gs.objects.find_custom(func(o): return o.where == gs.Where.PILE)
+	gs.try_pick(1, picked)
+	check(f.try_insert_from_player(1, wcell) and gs.held_items(1).is_empty() and gs.objects[picked].where == gs.Where.MACHINE and f.machines[wcell].items.size() == 1, "jogador põe o objeto da mão na lavadora")
+	_cleanup_factory(gs, f)
+
+
+func test_factory_backpressure() -> void:
+	print("Fábrica: fila acumula sem perder objetos")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	var a := Vector2i(1, 11)
+	f.try_place_machine(1, "arm", a, 3)
+	f.try_place_machine(1, "conveyor", a + Vector2i(-1, 0), 3)
+	f.try_place_machine(1, "bin", a + Vector2i(-2, 0), 3)
+	var capacity: int = gs.config.get_value("machines", "bin_capacity")
+	var bin: Dictionary = f.machines[a + Vector2i(-2, 0)]
+	for i in capacity:
+		bin.items.append({id = gs.take_from_pile(), t = 0.0})
+	var pile_before: int = gs.pile_count
+	for i in 900:
+		f.step(1.0 / 60)
+	var belt: Dictionary = f.machines[a + Vector2i(-1, 0)]
+	check(bin.items.size() == capacity, "caixa cheia não passa da capacidade")
+	check(belt.items.size() == 1 and belt.items[0].t == 1.0, "esteira antes da caixa cheia espera em t = 1")
+	check(pile_before - gs.pile_count == 1, "braço para de tirar quando a frente não aceita")
+	var coin_before: int = gs.coins
+	var held_before: int = gs.held_items(1).size()
+	check(not f.try_insert_from_player(1, a + Vector2i(-2, 0)) and gs.held_items(1).size() == held_before and gs.coins == coin_before, "mão vazia ou caixa cheia: nada entra")
+	_cleanup_factory(gs, f)

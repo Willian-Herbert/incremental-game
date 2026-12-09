@@ -11,6 +11,8 @@ const CATEGORY_COLORS := [
 ]
 const DIRTY_COLOR := Color(0.42, 0.41, 0.4)
 const RARE_COLOR := Color(1.0, 0.75, 0.1)
+## Direções da grade: 0 = −Z, 1 = +X, 2 = +Z, 3 = −X. Girar à direita = (dir + 1) % 4.
+const DIRS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 # Meia altura de cada forma (m), para apoiar o objeto em cima de uma superfície.
 const HALF_HEIGHTS := [0.15, 0.17, 0.16, 0.17, 0.05]
 
@@ -109,3 +111,17 @@ static func shop_label(item: String, level: int, max_level: int, price: int, is_
 		return "%s — %d moedas" % [name, price]
 	var cost_text := "%d moedas" % price if can_buy(level, max_level) else "Nível máximo"
 	return "%s — nível %d — %s" % [name, level, cost_text]
+
+
+static func cell_of(pos: Vector3, cell_size: float) -> Vector2i:
+	return Vector2i(floori(pos.x / cell_size), floori(pos.z / cell_size))
+
+
+## Centro da célula no chão (y = 0).
+static func cell_center(cell: Vector2i, cell_size: float) -> Vector3:
+	return Vector3((cell.x + 0.5) * cell_size, 0.0, (cell.y + 0.5) * cell_size)
+
+
+## A categoria do filtro sai pela direita da máquina; as outras seguem em frente.
+static func sorter_output(dir: int, filter: int, category: int) -> int:
+	return (dir + 1) % 4 if category == filter else dir

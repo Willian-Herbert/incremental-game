@@ -39,6 +39,12 @@ var purchases := {}
 var zones_unlocked: Array = ["oficina"]
 var play_time := 0.0
 var timings_path := "user://timings.csv"
+## Ids da pilha do mais alto para o mais baixo, montado na primeira retirada.
+## Nada volta para a pilha, então um ponteiro que só avança basta: ele pula
+## os que o jogador pegou à mão no meio do caminho.
+var _pile_order: Array[int] = []
+var _pile_sorted := false
+var _pile_next := 0
 
 
 func _process(delta: float) -> void:
@@ -63,6 +69,7 @@ func generate_pile() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = config.get_value("pile", "seed")
 	objects.clear()
+	_pile_sorted = false
 	for i in count:
 		var distance := radius * sqrt(rng.randf())  # sqrt espalha por igual no disco
 		var angle := rng.randf() * TAU
@@ -78,6 +85,29 @@ func generate_pile() -> void:
 			slot = -1,
 		})
 	pile_count = count
+
+
+## Tira o objeto mais alto que ainda está na pilha, como se alguém o tivesse pegado.
+## Devolve o id para a máquina (o objeto passa a ser Where.MACHINE), ou -1 se a pilha acabou.
+func take_from_pile() -> int:
+	if not _pile_sorted:
+		_pile_order.clear()
+		for id in objects.size():
+			if objects[id].where == Where.PILE:
+				_pile_order.append(id)
+		_pile_order.sort_custom(func(a: int, b: int) -> bool: return objects[a].transform.origin.y > objects[b].transform.origin.y)
+		_pile_next = 0
+		_pile_sorted = true
+	while _pile_next < _pile_order.size():
+		var id := _pile_order[_pile_next]
+		_pile_next += 1
+		if objects[id].where != Where.PILE:
+			continue
+		objects[id].where = Where.MACHINE
+		pile_count -= 1
+		object_picked.emit(id, Where.PILE)
+		return id
+	return -1
 
 
 func held_items(player_id: int) -> Array:
