@@ -61,7 +61,7 @@ func _build_rows() -> void:
 	for item in MACHINES:
 		_add_row(item, false, func():
 			close()
-			place_requested.emit(item))
+			place_requested.emit(item), "Posicionar")
 	_add_row("helper", false, func(): Factory.try_buy_helper(player.PLAYER_ID))
 
 
@@ -77,12 +77,12 @@ func _build_new_game() -> void:
 	close_button.get_parent().move_child(button, close_button.get_index())
 
 
-func _add_row(item: String, is_upgrade: bool, on_press: Callable) -> void:
+func _add_row(item: String, is_upgrade: bool, on_press: Callable, button_text := "Comprar") -> void:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.custom_minimum_size.x = 360
 	var button := Button.new()
-	button.text = "Comprar"
+	button.text = button_text
 	button.pressed.connect(on_press)
 	row.add_child(label)
 	row.add_child(button)
