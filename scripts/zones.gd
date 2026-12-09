@@ -10,9 +10,6 @@ const HEIGHT := 3.0
 const THICKNESS := 0.3
 const SINK_TIME := 1.0
 
-var _fences: Array[StaticBody3D] = []
-
-
 func _ready() -> void:
 	var zones: Array = GameState.config.get_section_keys("zones")
 	for zone: String in zones:
@@ -67,7 +64,6 @@ func _add_fence(zone: String, neighbour: String) -> void:
 	label.position = Vector3(0, 0.6, 0)
 	fence.add_child(label)
 	add_child(fence)
-	_fences.append(fence)
 
 
 func _material() -> StandardMaterial3D:
@@ -78,7 +74,8 @@ func _material() -> StandardMaterial3D:
 
 
 func _on_zone_unlocked(zone: String) -> void:
-	for fence in _fences:
+	# O grupo só tem cercas vivas: as que afundaram já saíram dele e podem ter sido liberadas.
+	for fence: Node3D in get_tree().get_nodes_in_group("fence"):
 		if fence.get_meta("zone") != zone:
 			continue
 		# Sai do grupo e da colisão já: durante o tween ele não pode barrar nem ser mirado.
