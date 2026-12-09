@@ -1,6 +1,8 @@
 [gd_scene load_steps=14 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
+[ext_resource type="Script" path="res://scripts/pile.gd" id="2_pile"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="3_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 
@@ -88,3 +90,9 @@ shape = SubResource("wall_shape")
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 13)
+
+[node name="Pile" type="Node3D" parent="."]
+script = ExtResource("2_pile")
+
+[node name="HUD" parent="." node_paths=PackedStringArray("player") instance=ExtResource("3_hud")]
+player = NodePath("../Player")

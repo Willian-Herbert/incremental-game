@@ -7,6 +7,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed: float
 var jump_velocity: float
 var mouse_sensitivity: float
+var clean_progress := 0.0  # 0 a 1, lido pelo HUD
 
 
 func _ready() -> void:
