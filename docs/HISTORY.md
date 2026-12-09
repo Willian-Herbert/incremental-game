@@ -2,6 +2,48 @@
 
 Registro do que foi feito, por data, com as decisões tomadas. O mais recente fica no topo.
 
+## 2026-12-09: semana 2 do protótipo (da mão à máquina)
+
+**Feito:** economia e loja (terminal), melhorias globais, mão em pilha, sala em 3 zonas com cercas, corredores que crescem em seções, máquinas na grade (braço, esteira, lavadora, classificador, caixa), auxiliares que andam e guardam, e salvar/carregar com autosave. Autoteste foi de 22 para 168 verificações. Medição final e documentação fecham a semana.
+
+**Decisões:**
+- Zonas: Oficina aberta; Depósito e Linha ficam atrás de cercas que afundam quando compradas. Cada cerca fica do lado de dentro da zona trancada, para comprar uma zona abrir só o lado dela. Só dá para comprar uma zona vizinha de uma aberta.
+- Seções de 200 vagas (10 colunas × 20 linhas), até 6 por corredor, para os ~5.000 objetos caberem na sala; guardar só exige mirar em qualquer ponto da prateleira. Sem o Depósito, só 1 seção por corredor.
+- Melhorias globais para a oficina inteira, como as moedas (nada é por jogador), pensando no coop.
+- Esteira nunca guarda sozinha: o fim da linha é uma caixa, e quem guarda são auxiliares que andam até ela, reservam o objeto (para dois não pegarem o mesmo), levam ao corredor da categoria e desistem da viagem se não chegam (`stuck_seconds`, `skip_seconds`).
+- Esteira fica na camada de colisão 4 ("machines") e fora da malha de navegação: não bloqueia o jogador nem os auxiliares. Máquinas sólidas, prateleiras, paredes e o monte são obstáculos. O jogador passou para a camada 5.
+- Malha de navegação refeita em tempo de execução (com atraso para juntar pedidos) quando máquinas ou zonas mudam.
+- Salvar: foto do estado na thread principal (~8 ms) e escrita (JSON, arquivo temporário e renomear) numa thread separada, para o autosave não travar ~125 ms a cada 30 s; o salvamento ao fechar é síncrono. O arquivo é validado por inteiro antes de aplicar; inválido = aviso e jogo novo. Ao carregar, todo auxiliar fica parado, objetos na mão ou no auxiliar vão para o chão e as reservas são limpas, então nada disso precisa ser salvo.
+- Em modo headless o salvamento fica desligado, e `OFICINA_SAVE` troca o caminho: nenhum teste ou script toca o save real nem o `timings.csv` do jogador.
+- Valores de economia, tempo e quantidade ficam em `config/game.cfg`; só a geometria dos corredores ficou no código (`rules.gd`).
+- Bônus de seção completa: 50 moedas (200 vagas), no lugar dos 25 de 100 vagas que o design previa.
+- Processo: spec e plano escritos antes (`docs/superpowers/`), uma tarefa por vez com revisão independente depois de cada uma; as revisões acharam e levaram a correções em 4 tarefas (cercas de zona, linhas da loja recriadas a cada 0,5 s que perdiam cliques, linha de auxiliar que nunca chegou à loja, save que aplicava pela metade e travava o autosave). O autoteste sai com 0 mesmo quando um script imprime `SCRIPT ERROR`, então toda validação também procura `ERROR` na saída.
+
+**Medições:** em janela, sem vsync, RTX 4070, pilha de 5.000 à vista + 5 corredores com 2 seções cheias + linha completa: ~966 FPS com 3 auxiliares (892 chamadas de desenho, 2,52 milhões de triângulos) e ~993 FPS sem auxiliares (885 chamadas, 2,45 milhões). Semana 1 era ~1.450 FPS (223 chamadas, 1,47 milhão). Detalhes e suspeitas em `docs/PROGRESS.md`.
+
+**Commits** (da branch `semana-2`):
+
+| Hash | O quê |
+|---|---|
+| `50d0e2a` | Spec da semana 2 |
+| `e083e28` | Spec: auxiliares andando guardam; esteira nunca guarda sozinha |
+| `d195ce4` | Plano da semana 2 |
+| `ba9d6b3` | Ignorar a pasta de rascunho `.superpowers` |
+| `7b4d947` | Plano: títulos "Task" em inglês para os scripts do processo |
+| `be24026` | Regras de economia e valores da semana 2 no config |
+| `0a68c08` | Compras, melhorias da oficina e mão em pilha |
+| `ee207dd` | Layout da sala, camadas de colisão e zonas compráveis |
+| `6fc0daa` | Correção das cercas: só as vivas, para comprar a segunda zona |
+| `e674009` | Prateleiras viram corredores que crescem em seções de 200 vagas |
+| `d6e13b9` | Terminal e painel da loja |
+| `e6ce14c` | Linhas da loja mantidas e atualizadas no lugar |
+| `7200d62` | Grade de fábrica e simulação das máquinas |
+| `d087e03` | Visual das máquinas e modo de colocação |
+| `192a0c7` | Auxiliares que andam e guardam o que está nas caixas |
+| `70dd662` | Correção: linha do auxiliar na loja, sala do corredor e auxiliares travados |
+| `82bb52f` | Salvar e carregar, autosave e novo jogo |
+| `13d7ce9` | Validação completa do save e escrita fora da thread principal |
+
 ## 2026-12-09: semana 1 do protótipo
 
 **Feito:** projeto Godot 4.7 criado do zero com todo o escopo da semana 1. Pilha de 5.000 objetos, primeira pessoa, pegar/limpar/guardar, prateleiras com encaixe animado e som, moedas e HUD, valores em `config/game.cfg` e autoteste com 22 casos.

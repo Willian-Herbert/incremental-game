@@ -17,17 +17,29 @@ O estado atual está em [PROGRESS.md](PROGRESS.md).
 - [ ] Teste manual no editor: movimento, sensibilidade do mouse, animação de encaixe, volume do som
 - [ ] Medir FPS num PC comum ou com placa integrada
 - [ ] Decidir o que acontece com objeto na prateleira errada: aviso (atual) ou volta para a pilha (design)
-- [ ] Decidir a capacidade das prateleiras (100 vagas hoje, ~1.000 objetos por categoria)
+- [x] Decidir a capacidade das prateleiras: seções de 200 vagas, até 6 por corredor (semana 2)
 
-## Semana 2: da mão à máquina
+## Semana 2: da mão à máquina (concluída no código)
 
-- [ ] Loja com os upgrades do jogador (carregar mais, limpar mais rápido, destacar prateleira, ímã, andar mais rápido)
-- [ ] Colocação de máquinas na grade, com pré-visualização transparente
-- [ ] Lavadora automática, esteira, classificador e braço robótico
-- [ ] Bônus de seção completa (100 objetos = 25 moedas)
-- [ ] Salvar e carregar o progresso
-- [ ] Registrar o tempo até cada compra (metas: primeira compra em até 2 min, primeira máquina em até 15 min)
+- [x] Loja com os upgrades do jogador (carregar mais, limpar mais rápido, destacar prateleira, ímã, andar mais rápido)
+- [x] Colocação de máquinas na grade, com pré-visualização transparente
+- [x] Lavadora automática, esteira, classificador e braço robótico (mais a caixa)
+- [x] Bônus de seção completa (200 objetos = 50 moedas, valor em `config/game.cfg`)
+- [x] Salvar e carregar o progresso
+- [x] Registrar o tempo até cada compra (`user://timings.csv`)
+- [x] Zonas com cercas que afundam, corredores que crescem em seções, auxiliares que guardam
+- [ ] Balancear com tempos reais: jogar, olhar `user://timings.csv` e comparar com as metas (primeira compra em até 2 min, primeira máquina em até 15 min); ajustar `[costs]` e `[economy]`
 - [ ] Gravar um clipe de 15 segundos: pilha enorme, depois a linha automatizada funcionando
+
+## Surgiu na semana 2
+
+- [ ] Desempenho: juntar as tábuas dos corredores (21 `MeshInstance3D` por seção) numa malha só; avaliar desligar sombras; medir em PC fraco
+- [ ] Save: cópia de segurança antes de sobrescrever um arquivo inválido, conferir consistência entre lugares e valores `NaN`/negativos, avisar uma vez só se o salvamento falhar, impedir fechar se o save ao fechar falhar
+- [ ] Colocação de máquinas: esconder o fantasma quando o raio não acerta nada, rotular o botão da loja como "Posicionar", centralizar a mensagem de célula ocupada
+- [ ] Objetos nas máquinas: baixar a altura sobre a esteira, deixar a lavadora e a caixa translúcidas, desenhar além de 1.500 por categoria
+- [ ] Auxiliares: nascer perto do terminal, respeitar paredes na chegada, ler ou remover `[helpers] carry`
+- [ ] Destaque do corredor ao comprar o upgrade com objeto na mão; bônus de seção (brilho e som) só quando o objeto encaixar
+- [ ] Testes que faltam: desenho dos corredores a partir de estado carregado, cena de zonas, entradas recusadas pela lavadora e pela esteira, objetos no chão ao carregar
 
 ## Critérios para seguir em frente
 
