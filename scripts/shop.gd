@@ -61,6 +61,7 @@ func _build_rows() -> void:
 		_add_row(item, false, func():
 			close()
 			place_requested.emit(item))
+	_add_row("helper", false, func(): Factory.try_buy_helper(player.PLAYER_ID))
 
 
 func _add_row(item: String, is_upgrade: bool, on_press: Callable) -> void:

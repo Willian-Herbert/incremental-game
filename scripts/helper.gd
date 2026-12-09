@@ -18,6 +18,9 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _last_target := Vector3(INF, INF, INF)
 var _repath_left := 0.0
 var _shown_item := -1
+var _stuck_seconds: float
+var _stuck_time := 0.0
+var _best_distance := INF
 
 @onready var agent: NavigationAgent3D = $Agent
 @onready var carried: MeshInstance3D = $Carried
@@ -27,6 +30,7 @@ func _ready() -> void:
 	add_to_group("helper")
 	set_meta("helper_id", helper_id)
 	_speed = GameState.config.get_value("helpers", "speed")
+	_stuck_seconds = GameState.config.get_value("helpers", "stuck_seconds")
 
 
 func _physics_process(delta: float) -> void:
@@ -37,8 +41,14 @@ func _physics_process(delta: float) -> void:
 	var moving := false
 	if helper.phase != "idle":
 		var target := Factory.helper_target(helper_id)
+		if not target.is_equal_approx(_last_target):
+			_best_distance = INF
+			_stuck_time = 0.0
 		if _flat_distance(target) < (ARRIVE_BIN if helper.phase == "to_bin" else ARRIVE_SHELF):
 			Factory.helper_arrived(helper_id)
+			_last_target = Vector3(INF, INF, INF)
+		elif _is_stuck(target, delta):
+			Factory.helper_gave_up(helper_id)
 			_last_target = Vector3(INF, INF, INF)
 		else:
 			_repath_left -= delta
@@ -61,6 +71,17 @@ func _physics_process(delta: float) -> void:
 	velocity.y = 0.0 if is_on_floor() else velocity.y - _gravity * delta
 	move_and_slide()
 	Factory.set_helper_position(helper_id, global_position)
+
+
+## Sem chegar mais perto por `stuck_seconds`: alvo inalcançável ou caminho preso.
+func _is_stuck(target: Vector3, delta: float) -> bool:
+	var distance := _flat_distance(target)
+	if distance < _best_distance - 0.1:
+		_best_distance = distance
+		_stuck_time = 0.0
+		return false
+	_stuck_time += delta
+	return _stuck_time >= _stuck_seconds
 
 
 func _flat_distance(point: Vector3) -> float:

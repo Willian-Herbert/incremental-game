@@ -23,7 +23,8 @@ const WARNING_INTERVAL := 5.0
 
 ## Vector2i da célula -> {type, dir, filter, paid, items: [{id, t}], timer}
 var machines := {}
-## id -> {pos, phase: "idle" | "to_bin" | "to_shelf", bin: Vector2i, item: int, paid: int}.
+## id -> {pos, phase: "idle" | "to_bin" | "to_shelf", bin: Vector2i, item: int, paid: int,
+## skipped: caixa -> segundos que ainda será evitada}.
 ## O item reservado na caixa leva `reserved_by = id` até o auxiliar pegá-lo.
 var helpers := {}
 var next_helper_id := 1
@@ -39,6 +40,7 @@ var _washer_capacity := 0
 var _arm_interval := 0.0
 var _bin_capacity := 0
 var _helper_spawn := Vector3.ZERO
+var _skip_seconds := 0.0
 var _dirty_warning_left := 0.0
 var _full_warning_left := 0.0
 
@@ -57,6 +59,7 @@ func _ready() -> void:
 	_arm_interval = cfg.get_value("machines", "arm_interval")
 	_bin_capacity = cfg.get_value("machines", "bin_capacity")
 	_helper_spawn = cfg.get_value("helpers", "spawn")
+	_skip_seconds = cfg.get_value("helpers", "skip_seconds")
 
 
 func _physics_process(delta: float) -> void:
@@ -245,7 +248,7 @@ func try_buy_helper(_player_id: int) -> bool:
 		return false
 	var id := next_helper_id
 	next_helper_id += 1
-	helpers[id] = {pos = _helper_spawn, phase = "idle", bin = Vector2i.ZERO, item = -1, paid = paid}
+	helpers[id] = {pos = _helper_spawn, phase = "idle", bin = Vector2i.ZERO, item = -1, paid = paid, skipped = {}}
 	helper_added.emit(id)
 	return true
 
@@ -303,14 +306,35 @@ func helper_arrived(helper_id: int) -> void:
 		var id: int = helper.item
 		var problem: String = state.store_object(id, Transform3D(Basis(), helper.pos + Vector3.UP))
 		if problem != "":
-			# Espalha pela id para vários objetos não caírem exatamente no mesmo ponto.
-			var category: int = state.objects[id].category
-			var angle := id * 2.4
-			var at: Vector3 = Rules.corridor_entry(category) + Vector3(cos(angle), 0.0, sin(angle)) * 0.4 + Vector3.UP * Rules.HALF_HEIGHTS[category]
-			state.place_on_floor(id, Transform3D(state.objects[id].transform.basis, at))
+			_drop_near_entry(id)
 			state.message.emit(problem)
 		helper.phase = "idle"
 		helper.item = -1
+
+
+## O auxiliar não chegou ao alvo: a viagem acaba sem perder o objeto.
+func helper_gave_up(helper_id: int) -> void:
+	if not helpers.has(helper_id):
+		return
+	var helper: Dictionary = helpers[helper_id]
+	if helper.phase == "to_bin":
+		_unreserve(helper.bin, helper.item)
+		helper.skipped[helper.bin] = _skip_seconds
+	elif helper.phase == "to_shelf":
+		_drop_near_entry(helper.item)
+		state.message.emit("Auxiliar não chegou ao corredor: objeto largado no chão.")
+	else:
+		return
+	helper.phase = "idle"
+	helper.item = -1
+
+
+func _drop_near_entry(id: int) -> void:
+	# Espalha pela id para vários objetos não caírem exatamente no mesmo ponto.
+	var category: int = state.objects[id].category
+	var angle := id * 2.4
+	var at: Vector3 = Rules.corridor_entry(category) + Vector3(cos(angle), 0.0, sin(angle)) * 0.4 + Vector3.UP * Rules.HALF_HEIGHTS[category]
+	state.place_on_floor(id, Transform3D(state.objects[id].transform.basis, at))
 
 
 func _unreserve(cell: Vector2i, id: int) -> void:
@@ -356,7 +380,7 @@ func _step_helpers(delta: float) -> void:
 			var obj: Dictionary = state.objects[item.id]
 			if not obj.clean:
 				dirty_waiting = true
-			elif state.shelves[obj.category].size() + _claimed(obj.category) >= state.shelf_capacity(obj.category):
+			elif not _has_room(obj.category):
 				full_waiting = true
 			else:
 				jobs.append({pos = Rules.cell_center(cell, _cell_size), cell = cell, id = item.id, item = item})
@@ -368,12 +392,24 @@ func _step_helpers(delta: float) -> void:
 		state.message.emit("Corredor cheio.")
 	for helper_id: int in helpers.keys():
 		var helper: Dictionary = helpers[helper_id]
-		if helper.phase != "idle" or jobs.is_empty():
+		for cell: Vector2i in helper.skipped.keys():
+			helper.skipped[cell] -= delta
+			if helper.skipped[cell] <= 0.0:
+				helper.skipped.erase(cell)
+		if helper.phase != "idle":
 			continue
-		var index := Rules.nearest_job(helper.pos, jobs)
-		var job: Dictionary = jobs[index]
-		jobs.remove_at(index)
+		# A vaga é conferida na hora de atribuir: cada reserva anterior neste passo já conta.
+		var options: Array = jobs.filter(func(job: Dictionary) -> bool: return not helper.skipped.has(job.cell) and _has_room(state.objects[job.id].category))
+		var index := Rules.nearest_job(helper.pos, options)
+		if index < 0:
+			continue
+		var job: Dictionary = options[index]
+		jobs.erase(job)
 		job.item.reserved_by = helper_id
 		helper.phase = "to_bin"
 		helper.bin = job.cell
 		helper.item = job.id
+
+
+func _has_room(category: int) -> bool:
+	return state.shelves[category].size() + _claimed(category) < state.shelf_capacity(category)

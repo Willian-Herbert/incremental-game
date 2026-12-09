@@ -491,3 +491,49 @@ func test_helpers() -> void:
 	f.step(5.0)
 	check(messages.size() == 2, "o aviso volta depois de 5 s")
 	_cleanup_factory(gs, f)
+
+	setup = _helper_setup()
+	gs = setup[0]
+	f = setup[1]
+	bin_cell = setup[2]
+	id = setup[3]
+	var cat2: int = gs.objects[id].category
+	var other := -1
+	for i in gs.objects.size():
+		if i != id and gs.objects[i].category == cat2 and gs.objects[i].where == gs.Where.PILE:
+			other = i
+			break
+	gs.objects[other].clean = true
+	gs.objects[other].where = gs.Where.MACHINE
+	f.machines[bin_cell].items.append({id = other, t = 0.0})
+	gs.shelves[cat2].resize(gs.shelf_capacity(cat2) - 1)
+	f.try_buy_helper(1)
+	f.try_buy_helper(1)
+	f.step(0.1)
+	var reserved: Array = f.machines[bin_cell].items.filter(func(it): return it.has("reserved_by"))
+	check(f.helpers.values().filter(func(x): return x.phase == "to_bin").size() == 1 and f.helpers.values().filter(func(x): return x.phase == "idle").size() == 1 and reserved.size() == 1, "uma vaga, dois objetos, dois auxiliares: só um reserva")
+	_cleanup_factory(gs, f)
+
+	setup = _helper_setup()
+	gs = setup[0]
+	f = setup[1]
+	bin_cell = setup[2]
+	id = setup[3]
+	f.try_buy_helper(1)
+	h = f.helpers.keys()[0]
+	f.step(0.1)
+	f.helper_gave_up(h)
+	check(f.helpers[h].phase == "idle" and f.helpers[h].item == -1 and not f.machines[bin_cell].items[0].has("reserved_by") and gs.objects[id].where == gs.Where.MACHINE, "desistir em to_bin: solta a reserva e o objeto fica na caixa")
+	f.step(0.1)
+	check(f.helpers[h].phase == "idle", "a caixa evitada não é escolhida de novo logo")
+	f.step(31.0)
+	f.step(0.1)
+	check(f.helpers[h].phase == "to_bin", "depois do tempo a caixa volta a ser candidata")
+	f.helper_arrived(h)
+	messages = []
+	gs.message.connect(func(t): messages.append(t))
+	f.helper_gave_up(h)
+	check(f.helpers[h].phase == "idle" and gs.objects[id].where == gs.Where.FLOOR and messages.size() == 1 and gs.objects[id].transform.origin.distance_to(Rules.corridor_entry(gs.objects[id].category)) < 1.0, "desistir em to_shelf: objeto no chão perto da entrada, com aviso")
+	f.helper_gave_up(h)
+	check(messages.size() == 1, "desistir parado não faz nada")
+	_cleanup_factory(gs, f)
