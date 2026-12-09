@@ -178,6 +178,8 @@ func _on_section_added(cat: int) -> void:
 func _on_section_completed(cat: int, section: int) -> void:
 	if cat != category:
 		return
+	# O objeto ainda está voando até a vaga; o bônus só aparece quando ele encaixa.
+	await get_tree().create_timer(_snap_time).timeout
 	_bonus_glow[section] = true
 	_refresh_glow()
 	_sound.pitch_scale = 0.6
