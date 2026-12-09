@@ -1,2 +1,5 @@
 # Cache do editor Godot (recriado ao abrir o projeto)
 .godot/
+
+# Scratch do fluxo com subagentes
+.superpowers/
