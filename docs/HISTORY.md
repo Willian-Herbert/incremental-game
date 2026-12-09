@@ -2,6 +2,12 @@
 
 Registro do que foi feito, por data, com as decisões tomadas. O mais recente fica no topo.
 
+## 2026-12-09: polimento da semana 2 (branch `polish-semana-2`)
+
+**Feito:** alcance do braço e folga da pilha em `[machines]` (`arm_reach`, `pile_clearance`); fantasma da colocação some sem alvo e a mensagem de "ocupada" vem de `Factory.can_place`, só quando muda; botão "Posicionar" nas máquinas da loja; objetos a 0,32 m sobre a esteira, lavadora e caixa translúcidas, capacidade de 5.000 por categoria (a pilha inteira); auxiliares nascem em (-12,5, 0, 15) ao lado do terminal, com a reserva de célula movida junto; aviso de falha de salvamento uma vez por sequência e retorno do `rename` do save recusado conferido; brilho e som do bônus de seção só quando o objeto encaixa.
+
+**Decisões:** capacidade fixa de 5.000 em vez de crescer, porque redimensionar um MultiMesh apaga os dados e a pilha inicial limita o total; o rename que falha vira `push_warning` (não `ERROR`). Validação: autoteste 0 falha(s) e cena principal sem `ERROR`. Sem teste novo: as mudanças são de visual e config (o autoteste já cobre braço, reservas e spawn).
+
 ## 2026-12-09: semana 2 do protótipo (da mão à máquina)
 
 **Feito:** economia e loja (terminal), melhorias globais, mão em pilha, sala em 3 zonas com cercas, corredores que crescem em seções, máquinas na grade (braço, esteira, lavadora, classificador, caixa), auxiliares que andam e guardam, e salvar/carregar com autosave. Autoteste foi de 22 para 168 verificações. Medição final e documentação fecham a semana.

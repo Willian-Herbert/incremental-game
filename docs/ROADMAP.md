@@ -35,21 +35,21 @@ O estado atual está em [PROGRESS.md](PROGRESS.md).
 
 Próximos passos (menores, aceitos na revisão final):
 
-- [ ] Levar o alcance do braço (1,5 m) e a folga da pilha (0,5 m), hoje em `factory.gd`, para o `config/game.cfg`
+- [x] Levar o alcance do braço (1,5 m) e a folga da pilha (0,5 m), hoje em `factory.gd`, para o `config/game.cfg`
 - [ ] Medir o custo de refazer a malha de navegação a cada colocação de máquina
 - [ ] Colocação de máquinas ignora jogador ou auxiliar em pé na célula
 - [ ] A placa de seção é um obstáculo físico no corredor
 - [ ] Objetos restaurados na mão vão para um anel a `pile_radius + 1` que pode cair na faixa do braço
 - [ ] Validação do save sem consistência entre lugares nem checagem de `NaN`
-- [ ] O spec diz que os auxiliares aparecem perto do terminal, mas nascem em (0, 0, 15)
+- [x] Auxiliares nascem perto do terminal, em (-12,5, 0, 15)
 
 
 - [ ] Desempenho: juntar as tábuas dos corredores (21 `MeshInstance3D` por seção) numa malha só; avaliar desligar sombras; medir em PC fraco
-- [ ] Save: cópia de segurança antes de sobrescrever um arquivo inválido, conferir consistência entre lugares e valores `NaN`/negativos, avisar uma vez só se o salvamento falhar, impedir fechar se o save ao fechar falhar
-- [ ] Colocação de máquinas: esconder o fantasma quando o raio não acerta nada, rotular o botão da loja como "Posicionar", centralizar a mensagem de célula ocupada
-- [ ] Objetos nas máquinas: baixar a altura sobre a esteira, deixar a lavadora e a caixa translúcidas, desenhar além de 1.500 por categoria
+- [ ] Save: cópia de segurança antes de sobrescrever um arquivo inválido, conferir consistência entre lugares e valores `NaN`/negativos, avisar uma vez só se o salvamento falhar (feito), impedir fechar se o save ao fechar falhar
+- [x] Colocação de máquinas: fantasma escondido sem alvo, botão "Posicionar", mensagem de célula ocupada vinda de `Factory.can_place` e só quando muda (centralizar na tela segue em aberto)
+- [x] Objetos nas máquinas: mais baixos sobre a esteira, lavadora e caixa translúcidas, capacidade de 5.000 por categoria
 - [ ] Auxiliares: nascer perto do terminal, respeitar paredes na chegada; carregar vários objetos por viagem é uma opção futura (a chave `[helpers] carry` foi removida do config por não ser lida)
-- [ ] Destaque do corredor ao comprar o upgrade com objeto na mão; bônus de seção (brilho e som) só quando o objeto encaixar
+- [ ] Destaque do corredor ao comprar o upgrade com objeto na mão; bônus de seção (brilho e som) só quando o objeto encaixar (bônus feito; o destaque do corredor segue em aberto)
 - [ ] Testes que faltam: desenho dos corredores a partir de estado carregado, cena de zonas, entradas recusadas pela lavadora e pela esteira, objetos no chão ao carregar
 
 ## Critérios para seguir em frente

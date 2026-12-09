@@ -47,7 +47,7 @@ Rodadas em 2026-12-09 no HEAD da branch `semana-2`, antes deste commit de docume
 
 | Item | Resultado |
 |---|---|
-| `Godot_v4.7.2-stable_win64.exe --headless --path . --script tests/self_test.gd` | Código de saída 0; 181 linhas `ok`; última linha `0 falha(s)`; nenhuma linha com `ERROR` nem de vazamento (ObjectDB) |
+| `Godot_v4.7.2-stable_win64.exe --headless --path . --script tests/self_test.gd` | Código de saída 0; 181 linhas `ok` (re-rodado depois do polimento da semana 2: `0 falha(s)`); última linha `0 falha(s)`; nenhuma linha com `ERROR` nem de vazamento (ObjectDB) |
 | `Godot_v4.7.2-stable_win64.exe --headless --path . --quit-after 60` | Código de saída 0; a saída tem só a linha de versão do Godot, sem `SCRIPT ERROR` nem `ERROR` |
 | Pasta `user://` real depois das validações | Sem `save.json` nem `timings.csv` (headless não toca neles; os testes usam caminhos de teste) |
 | Linha completa em janela (script temporário, ver a medição abaixo) | Arma, esteira, lavadora, esteira e caixa colocadas; 3 auxiliares comprados e andando; a pilha desce (5.000 para 4.984 em ~25 s) |
@@ -73,7 +73,7 @@ Da semana 1, ainda abertos:
 - **Prateleira errada:** o objeto fica na mão com um aviso. O documento de design diz "volta para a pilha"; falta decidir qual dos dois vale.
 
 Da semana 2 (adiados na revisão, nenhum trava o jogo):
-- **Save corrompido:** um arquivo inválido é recusado com aviso, guardado como `save.json.bad` e o jogo começa do zero. A validação não confere consistência entre lugares (mesmo objeto em duas prateleiras) nem valores `NaN` ou negativos. Se o salvamento falha, o aviso se repete a cada 5 s, e uma falha no salvamento ao fechar não impede de fechar.
+- **Save corrompido:** um arquivo inválido é recusado com aviso, guardado como `save.json.bad` e o jogo começa do zero. A validação não confere consistência entre lugares (mesmo objeto em duas prateleiras) nem valores `NaN` ou negativos. Se o salvamento falha, o aviso sai uma vez por sequência de falhas (a nova tentativa segue a cada 5 s), e uma falha no salvamento ao fechar não impede de fechar.
 - **Objetos no chão ao carregar:** só foram testados como dados, não numa cena carregada.
 - **Colocação de máquinas:** colocar não olha se o jogador ou um auxiliar está em pé na célula; a placa de seção é um obstáculo físico no corredor; o braço (alcance 1,5 m) e a folga da pilha (0,5 m) estão no código de `factory.gd`; objetos restaurados na mão ficam num anel a `pile_radius + 1` que pode cair na faixa do braço; o custo de refazer a malha de navegação a cada colocação não foi medido. a sombra (fantasma) fica na última célula quando o raio não acerta nada, e E ainda coloca ali. O botão da loja diz "Comprar" mas inicia a colocação. A mensagem "Já existe uma máquina aqui." está duplicada em `player.gd`.
 - **Objetos nas máquinas:** são desenhados 0,2 m acima da esteira e somem dentro da lavadora e da caixa. Passando de 1.500 objetos por categoria nas máquinas, o excedente não é desenhado. Objetos de uma caixa removida caem num anel de 0,3 m e se sobrepõem.
