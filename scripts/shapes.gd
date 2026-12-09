@@ -34,6 +34,7 @@ static func instance_color_material() -> StandardMaterial3D:
 	if _instance_color_material == null:
 		_instance_color_material = StandardMaterial3D.new()
 		_instance_color_material.vertex_color_use_as_albedo = true
+		_instance_color_material.vertex_color_is_srgb = true  # cores iguais às do material comum
 		_instance_color_material.roughness = 0.8
 	return _instance_color_material
 

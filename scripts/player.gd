@@ -15,6 +15,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed: float
 var jump_velocity: float
 var mouse_sensitivity: float
+var restore_time: float
 var clean_progress := 0.0  # 0 a 1, lido pelo HUD
 
 
@@ -23,6 +24,7 @@ func _ready() -> void:
 	speed = cfg.get_value("player", "speed")
 	jump_velocity = cfg.get_value("player", "jump_velocity")
 	mouse_sensitivity = cfg.get_value("player", "mouse_sensitivity")
+	restore_time = cfg.get_value("bench", "restore_time")
 	ray.target_position = Vector3(0, 0, -cfg.get_value("player", "reach"))
 	ray.add_exception(self)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -55,6 +57,21 @@ func _physics_process(delta: float) -> void:
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 	move_and_slide()
+	_update_cleaning(delta)
+
+
+## Segurar E mirando na bancada com um objeto sujo na mão enche a barra.
+func _update_cleaning(delta: float) -> void:
+	var id := GameState.held_by(PLAYER_ID)
+	var target := _target()
+	var cleaning: bool = id != -1 and not GameState.objects[id].clean 		and target != null and target.is_in_group("bench") 		and Input.is_action_pressed("interact")
+	if not cleaning:
+		clean_progress = 0.0
+		return
+	clean_progress += delta / restore_time
+	if clean_progress >= 1.0:
+		clean_progress = 0.0
+		GameState.restore(PLAYER_ID)
 
 
 ## O que está no centro da tela (ou null).

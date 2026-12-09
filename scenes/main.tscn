@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
 [ext_resource type="Script" path="res://scripts/pile.gd" id="2_pile"]
@@ -34,6 +34,16 @@ size = Vector3(40, 6, 0.3)
 
 [sub_resource type="BoxShape3D" id="wall_shape"]
 size = Vector3(40, 6, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="bench_material"]
+albedo_color = Color(0.3, 0.45, 0.55, 1)
+
+[sub_resource type="BoxMesh" id="bench_mesh"]
+material = SubResource("bench_material")
+size = Vector3(1.6, 0.9, 0.8)
+
+[sub_resource type="BoxShape3D" id="bench_shape"]
+size = Vector3(1.6, 0.9, 0.8)
 
 [node name="Main" type="Node3D"]
 
@@ -122,3 +132,18 @@ category = 3
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -16)
 script = ExtResource("4_shelf")
 category = 4
+
+[node name="Bench" type="StaticBody3D" parent="." groups=["bench"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0.45, 10)
+
+[node name="Mesh" type="MeshInstance3D" parent="Bench"]
+mesh = SubResource("bench_mesh")
+
+[node name="Collision" type="CollisionShape3D" parent="Bench"]
+shape = SubResource("bench_shape")
+
+[node name="Label" type="Label3D" parent="Bench"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+text = "BANCADA (segure E)"
+font_size = 64
+outline_size = 12
