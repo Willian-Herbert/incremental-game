@@ -56,6 +56,7 @@ func _ready() -> void:  # autoloads ficam prontos antes da cena principal
 	if err != OK:
 		push_error("Não consegui ler config/game.cfg (erro %d)" % err)
 		return
+	coins = config.get_value("economy", "start_coins", 0) as int
 	generate_pile()
 
 
@@ -64,7 +65,7 @@ func reset() -> void:
 	_append_timing("# new run")
 	shelves = [[], [], [], [], []]
 	held = {}
-	coins = 0
+	coins = config.get_value("economy", "start_coins", 0) as int
 	sections = [1, 1, 1, 1, 1]
 	purchases = {}
 	zones_unlocked = ["oficina"]
