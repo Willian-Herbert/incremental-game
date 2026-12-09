@@ -22,6 +22,8 @@ func _ready() -> void:
 	Factory.machine_removed.connect(func(_cell): _request(DEBOUNCE))
 	# A cerca desliga a colisão na hora, mas só sai de cena ao fim da animação.
 	GameState.zone_unlocked.connect(func(_zone): _request(Zones.SINK_TIME + 0.1))
+	# A seção nova entra com uma caixa de colisão na hora; sem refazer a malha o auxiliar bate nela.
+	GameState.section_added.connect(func(_category): _request(DEBOUNCE))
 	_request(DEBOUNCE)
 
 

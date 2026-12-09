@@ -33,6 +33,8 @@ func _init() -> void:
 	test_factory()
 	test_factory_backpressure()
 	test_helpers()
+	test_reserved_cells()
+	test_timings_log()
 	test_reset()
 	test_save()
 	test_save_all_places()
@@ -326,7 +328,7 @@ func test_factory() -> void:
 	check(in_washer.all(func(id): return gs.objects[id].where == gs.Where.FLOOR), "objetos da máquina removida vão para o chão")
 	check(gs.upgrade_level("washer") == 0, "remover baixa a contagem de preço")
 
-	var sorter_cell := Vector2i(0, 16)
+	var sorter_cell := Vector2i(4, 18)
 	f.try_place_machine(1, "sorter", sorter_cell, 0)
 	f.try_place_machine(1, "bin", sorter_cell + Vector2i(0, -1), 0)
 	f.try_place_machine(1, "bin", sorter_cell + Vector2i(1, 0), 0)
@@ -390,6 +392,31 @@ func _helper_setup() -> Array:
 	gs.objects[id].where = gs.Where.MACHINE
 	f.machines[bin_cell].items.append({id = id, t = 0.0})
 	return [gs, f, bin_cell, id]
+
+
+func test_reserved_cells() -> void:
+	print("Células reservadas (bancada, terminal, nascimentos)")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	var reserved := {"bancada": [Vector2i(-9, 12), Vector2i(-8, 12)], "terminal": [Vector2i(-14, 12), Vector2i(-13, 12)], "jogador": [Vector2i(0, 18), Vector2i(-1, 17)], "auxiliar": [Vector2i(0, 15), Vector2i(-1, 14)]}
+	for name: String in reserved:
+		for cell: Vector2i in reserved[name]:
+			check(not f.is_cell_free(cell) and f.can_place("conveyor", cell) != "", "%s: %s reservada" % [name, cell])
+	check(f.is_cell_free(Vector2i(4, 19)) and f.can_place("conveyor", Vector2i(4, 19)) == "", "célula comum do chão continua livre")
+	_cleanup_factory(gs, f)
+
+
+func test_timings_log() -> void:
+	print("Registro de tempos: reembolso e separador de jogo")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	f.try_place_machine(1, "conveyor", Vector2i(4, 19), 0)
+	f.try_remove_machine(1, Vector2i(4, 19))
+	gs.reset()
+	var lines := FileAccess.get_file_as_string(gs.timings_path).strip_edges().split("
+")
+	check(lines.size() == 3 and lines[0].ends_with(",conveyor,5") and lines[1].ends_with(",conveyor,-5") and lines[2] == "# new run", "compra, reembolso negativo e separador de jogo novo")
+	_cleanup_factory(gs, f)
 
 
 func test_helpers() -> void:
@@ -737,7 +764,19 @@ func test_save_file() -> void:
 	file.close()
 	sg3.load_or_new()
 	check(messages == ["Save inválido: começando um jogo novo."] and pair3[0].coins == 0 and pair3[1].machines.is_empty(), "arquivo corrompido: jogo novo com aviso")
+	check(not FileAccess.file_exists(path) and FileAccess.get_file_as_string(path + ".bad") == "{ isto não é json", "arquivo recusado vai para .bad")
+	DirAccess.remove_absolute(abs_path + ".bad")
+	FileAccess.open(path, FileAccess.WRITE).store_string("{ outro")
+	sg3.load_or_new()
+	var again := FileAccess.get_file_as_string(path + ".bad")
+	check(again == "{ outro", "novo arquivo recusado substitui o .bad antigo")
+	sg3.enabled = false
+	FileAccess.open(path, FileAccess.WRITE).store_string("{ desligado")
+	sg3.load_or_new()
+	check(FileAccess.file_exists(path), "salvamento desligado não mexe no arquivo")
 	DirAccess.remove_absolute(abs_path)
+	DirAccess.remove_absolute(abs_path + ".bad")
+	sg3.enabled = true
 	messages.clear()
 	sg3.load_or_new()
 	check(messages.is_empty() and pair3[0].coins == 0, "sem arquivo: jogo novo sem aviso")

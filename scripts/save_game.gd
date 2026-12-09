@@ -37,6 +37,8 @@ func _ready() -> void:
 	if override != "":
 		save_path = override
 		_overridden = true
+		# Scripts descartáveis nunca gravam no registro de tempos de quem joga.
+		gs.timings_path = override.get_basename() + ".timings.csv"
 	enabled = DisplayServer.get_name() != "headless"
 	_autosave_seconds = gs.config.get_value("save", "autosave_seconds")
 	load_or_new()
@@ -273,10 +275,19 @@ func load_or_new() -> void:
 	var json := JSON.new()
 	if json.parse(FileAccess.get_file_as_string(save_path)) == OK and json.data is Dictionary and apply(gs, factory, JSON.to_native(json.data)):
 		return
+	_set_aside_bad_save()
 	if is_inside_tree():
 		gs.message.emit.call_deferred(INVALID_MESSAGE)  # o HUD ainda não existe neste ponto
 	else:
 		gs.message.emit(INVALID_MESSAGE)
+
+
+## O próximo autosave sobrescreveria o arquivo recusado; guarda uma cópia para quem quiser recuperar.
+func _set_aside_bad_save() -> void:
+	var bad := save_path + ".bad"
+	if FileAccess.file_exists(bad):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(bad))
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path), ProjectSettings.globalize_path(bad))
 
 
 func new_game() -> void:

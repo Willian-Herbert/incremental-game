@@ -61,6 +61,7 @@ func _ready() -> void:  # autoloads ficam prontos antes da cena principal
 
 ## Volta tudo ao início de um jogo novo. A configuração fica.
 func reset() -> void:
+	_append_timing("# new run")
 	shelves = [[], [], [], [], []]
 	held = {}
 	coins = 0
@@ -168,6 +169,7 @@ func spend(item: String, n_override := -1) -> int:
 func refund(item: String, paid: int) -> void:
 	purchases[item] = upgrade_level(item) - 1
 	coins += paid
+	_log_timing(item, -paid)
 
 
 func price_section(category: int) -> int:
@@ -210,14 +212,19 @@ func try_buy_zone(_player_id: int, zone: String) -> bool:
 	return true
 
 
+## Uma linha por compra: segundos de jogo, item, custo. Custo negativo é reembolso
+## (máquina ou auxiliar removido); "# new run" separa um jogo novo do anterior.
 func _log_timing(item: String, cost: int) -> void:
+	_append_timing("%d,%s,%d" % [int(play_time), item, cost])
+
+
+func _append_timing(line: String) -> void:
 	var file := FileAccess.open(timings_path, FileAccess.READ_WRITE if FileAccess.file_exists(timings_path) else FileAccess.WRITE)
 	if file == null:
 		push_warning("Não consegui gravar %s" % timings_path)
 		return
 	file.seek_end()
-	file.store_string("%d,%s,%d
-" % [int(play_time), item, cost])
+	file.store_line(line)
 
 
 func try_pick(player_id: int, id: int) -> void:
