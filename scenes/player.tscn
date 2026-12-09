@@ -15,3 +15,11 @@ shape = SubResource("capsule")
 
 [node name="Camera" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+
+[node name="Ray" type="RayCast3D" parent="Camera"]
+target_position = Vector3(0, 0, -4)
+
+[node name="Hand" type="MeshInstance3D" parent="Camera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, -0.3, -0.6)
+visible = false
+cast_shadow = 0
