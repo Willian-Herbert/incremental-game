@@ -398,7 +398,7 @@ func test_reserved_cells() -> void:
 	print("Células reservadas (bancada, terminal, nascimentos)")
 	var gs = GameStateScript.new()
 	var f = _factory_for(gs)
-	var reserved := {"bancada": [Vector2i(-9, 12), Vector2i(-8, 12)], "terminal": [Vector2i(-14, 12), Vector2i(-13, 12)], "jogador": [Vector2i(0, 18), Vector2i(-1, 17)], "auxiliar": [Vector2i(0, 15), Vector2i(-1, 14)]}
+	var reserved := {"bancada": [Vector2i(-9, 12), Vector2i(-8, 12)], "terminal": [Vector2i(-14, 12), Vector2i(-13, 12)], "jogador": [Vector2i(0, 18), Vector2i(-1, 17)], "auxiliar": [Vector2i(-13, 15), Vector2i(-13, 14)]}
 	for name: String in reserved:
 		for cell: Vector2i in reserved[name]:
 			check(not f.is_cell_free(cell) and f.can_place("conveyor", cell) != "", "%s: %s reservada" % [name, cell])
@@ -431,7 +431,7 @@ func test_helpers() -> void:
 	var id: int = setup[3]
 	check(f.try_buy_helper(1), "compra um auxiliar")
 	var h: int = f.helpers.keys()[0]
-	check(f.helpers[h].pos == Vector3(0, 0, 15) and f.helper_target(h) == f.helpers[h].pos, "nasce no spawn e parado fica onde está")
+	check(f.helpers[h].pos == Vector3(-12.5, 0, 15) and f.helper_target(h) == f.helpers[h].pos, "nasce no spawn e parado fica onde está")
 	f.step(0.1)
 	check(f.helpers[h].phase == "to_bin" and f.machines[bin_cell].items[0].reserved_by == h, "auxiliar reserva o objeto e vai à caixa")
 	check(f.helper_target(h) == Rules.cell_center(bin_cell, 1.0), "alvo em to_bin é o centro da caixa")
