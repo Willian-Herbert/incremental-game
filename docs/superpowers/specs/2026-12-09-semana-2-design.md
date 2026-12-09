@@ -14,9 +14,10 @@ A expansão não é um enfeite: **o espaço vira o recurso que liga tudo.** O jo
 2. Sala dividida em zonas que se compram; ao comprar, a cerca afunda e libera a área.
 3. Prateleiras que crescem por seção (+200 vagas) por categoria.
 4. Bônus de seção completa (50 moedas, efeito visual e som).
-5. Máquinas numa grade com pré-visualização: lavadora, esteira, classificador e braço robótico. Uma linha montada deve ir da pilha à prateleira sem o jogador.
-6. Salvar e carregar o progresso.
-7. Registrar o tempo até cada compra, para balancear.
+5. Máquinas numa grade com pré-visualização: lavadora, esteira, classificador, braço robótico e caixa de coleta.
+6. **Auxiliares:** robôs que andam, compráveis, que levam objetos das caixas de coleta até o corredor certo e guardam. Com máquinas e auxiliares, uma linha montada vai da pilha à prateleira sem o jogador.
+7. Salvar e carregar o progresso.
+8. Registrar o tempo até cada compra, para balancear.
 
 ## Não objetivos (fica para depois)
 
@@ -68,7 +69,7 @@ Os itens marcados com *(escolha do Claude)* foram propostos sem discussão e pod
 - **Seção alta:** cada seção tem 10 colunas × 20 linhas = **200 vagas**, com cerca de 9 m de altura. Decisão do Willian, para que todos os ~5.000 objetos caibam na sala atual de 40×40 m. Guardar não exige alcançar a vaga: basta mirar em qualquer ponto da prateleira.
 - **Capacidade:** cada corredor aceita até 6 seções (1.200 vagas, ~27 m), o suficiente para os ~1.000 objetos sorteados de cada categoria com folga. *(escolha do Claude)*
 - **Cada categoria vira um corredor.** As prateleiras ficam perpendiculares à parede do fundo, uma fileira por categoria, e cada seção nova (+200 vagas) se acrescenta ao fim do corredor. *(escolha do Claude)* Isso evita o problema de 5 prateleiras lado a lado crescendo uma por cima da outra.
-- **Ponta fixa e ponta que cresce** *(escolha do Claude)*: o corredor começa no lado da Oficina, com a **entrada fixa** (onde a esteira encosta para guardar automaticamente), e cresce em direção ao fundo da sala. A placa de compra fica na ponta que cresce. Assim uma linha montada nunca perde a conexão quando o corredor aumenta. As células da grade ocupadas pelo crescimento de cada corredor ficam reservadas e não aceitam máquinas.
+- **Ponta fixa e ponta que cresce** *(escolha do Claude)*: o corredor começa no lado da Oficina, com a **entrada fixa** (onde os auxiliares entregam), e cresce em direção ao fundo da sala. A placa de compra fica na ponta que cresce. Assim o caminho dos auxiliares não muda quando o corredor aumenta. As células da grade ocupadas pelo crescimento de cada corredor ficam reservadas e não aceitam máquinas.
 - O corredor começa com 1 seção dentro da Oficina. As seções seguintes precisam do Depósito comprado, porque o corredor entra nele.
 - A compra também é no mundo: uma placa no fim de cada corredor mostra "+200 vagas — X moedas". Mirar e apertar E compra. O custo segue a fórmula por categoria.
 - O encaixe continua igual: próxima vaga livre, tween e som, sem física.
@@ -78,7 +79,7 @@ Os itens marcados com *(escolha do Claude)* foram propostos sem discussão e pod
 
 ### Loja e upgrades
 - Um **terminal físico** na Oficina. Mirar e apertar E abre um painel simples (o mouse é liberado), com a lista de itens, o preço e um botão de compra para cada um. Esc fecha. *(escolha do Claude: terminal, não tecla de menu)*
-- No terminal ficam os upgrades e as máquinas. Zonas e seções são compradas nas placas do mundo.
+- No terminal ficam os upgrades, as máquinas e os auxiliares. Zonas e seções são compradas nas placas do mundo.
 - **Os upgrades são da oficina, não de cada jogador** (decisão do Willian): quem compra melhora todos os jogadores. Os níveis ficam no estado central como valores globais, assim como as moedas. A contagem de preço também é global.
 - Upgrades (custos do documento):
   - **Carregar mais:** 1 → 3 → 5 → 10 objetos. A mão vira uma pilha. Na prateleira, E guarda todos os objetos aceitos e os outros ficam na mão. Na bancada, segurar E limpa os sujos um depois do outro. *(escolha do Claude)*
@@ -97,7 +98,18 @@ Os itens marcados com *(escolha do Claude)* foram propostos sem discussão e pod
   - **Lavadora:** recebe objetos pela entrada (de uma esteira ou colocados pelo jogador com E), restaura depois de um tempo configurável e solta pela saída. Tem capacidade configurável.
   - **Classificador:** tem um filtro de 1 categoria, trocado com E mirando nele. Objetos da categoria saem pelo lado e os outros seguem reto. Para separar as 5 categorias, o jogador encadeia classificadores. *(escolha do Claude, mais simples que uma máquina com 5 saídas)*
   - **Braço robótico:** a cada intervalo, pega um objeto da pilha e põe na célula da frente. Ele funciona se estiver colocado encostado na borda da pilha e trata a pilha como uma fonte só: tira o objeto mais alto ou mais próximo, de qualquer lugar da pilha. *(escolha do Claude)* Sem isso, a linha pararia sozinha quando acabassem os objetos ao alcance, e a automação nunca esvaziaria a pilha. Os objetos saem da pilha como se o jogador tivesse pegado (o contador da pilha diminui).
-- **Fim da linha:** uma esteira cuja saída encosta na ponta de um corredor **guarda automaticamente** se o objeto for aceito (limpo, categoria certa, com vaga), pagando moedas normalmente. Se não for aceito, o objeto para e a linha trava, com um aviso no HUD. *(escolha do Claude: o jogador enxerga o erro em vez de perder objetos)*
+  - **Caixa de coleta:** recebe objetos de uma esteira (ou do jogador, com E) e guarda até uma capacidade configurável. Cheia, ela para de aceitar e a esteira atrás dela acumula.
+- **A esteira nunca guarda sozinha** (decisão do Willian). Sem caixa ou auxiliar, a esteira acumula na ponta e a linha para quando enche, sem perder objetos.
+
+### Auxiliares (robôs que andam)
+- **Decisão do Willian:** guardar automaticamente é uma compra própria, feita por um robô que anda, e não uma função da esteira.
+- Comprados no terminal com a fórmula de custo (base e crescimento no config). Aparecem perto do terminal. X mirando num auxiliar remove e devolve o valor pago, como as máquinas.
+- **Ciclo:** parado, procura uma caixa de coleta com um objeto que possa ser guardado (limpo, com vaga no corredor da categoria). Anda até a caixa, pega, anda até a entrada fixa do corredor da categoria, guarda (com tween, som e moedas como o jogador) e recomeça.
+- **Carrega 1 objeto por vez** (configurável). *(escolha do Claude)* O tempo de caminhada é o gargalo de propósito: dá motivo para comprar mais auxiliares ou pôr caixas mais perto dos corredores, usando classificadores para separar por categoria.
+- **Objetos que ele não pega:** sujos e de corredor cheio ficam na caixa e geram um aviso no HUD ("caixa com objeto sujo", "corredor cheio"). *(escolha do Claude)*
+- **Escolha de trabalho:** vai à caixa com trabalho mais próxima. Dois auxiliares nunca vão buscar o mesmo objeto: o objeto fica reservado para quem o escolheu. *(escolha do Claude)*
+- **Movimento:** usa a navegação nativa do Godot (`NavigationAgent3D`) no chão das zonas compradas, desviando de prateleiras, máquinas e cercas. Atravessa o jogador e outros auxiliares, para não travar ninguém. A navegação é refeita quando uma zona é comprada ou uma máquina é colocada ou removida. *(escolha do Claude)*
+- **Estado central:** a posição de cada auxiliar, o que carrega, o objeto reservado e o destino ficam no estado central. As decisões (qual objeto, guardar, pagar) são pedidos ao estado, como os do jogador. No coop, só o host calcula o caminho.
 
 ### Salvar
 - O estado central inteiro vai para `user://save.json`: objetos, prateleiras e seções, zonas, upgrades, máquinas, objetos em máquinas e moedas.
