@@ -26,6 +26,7 @@ var _autosave_seconds := 30.0
 var _since_save := 0.0
 var _overridden := false
 var _thread: Thread
+var _failing := false
 
 
 func _ready() -> void:
@@ -250,7 +251,9 @@ func _report(ok: bool) -> bool:
 		_since_save = 0.0
 	else:
 		_since_save = maxf(_autosave_seconds - RETRY_SECONDS, 0.0)
-		gs.message.emit(SAVE_FAILED_MESSAGE)
+		if not _failing:
+			gs.message.emit(SAVE_FAILED_MESSAGE)
+	_failing = not ok
 	return ok
 
 
@@ -287,7 +290,8 @@ func _set_aside_bad_save() -> void:
 	var bad := save_path + ".bad"
 	if FileAccess.file_exists(bad):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(bad))
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path), ProjectSettings.globalize_path(bad))
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(save_path), ProjectSettings.globalize_path(bad)) != OK:
+		push_warning("Não foi possível guardar uma cópia do save inválido em " + bad)
 
 
 func new_game() -> void:
