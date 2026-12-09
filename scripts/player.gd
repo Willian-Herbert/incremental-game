@@ -193,8 +193,12 @@ func _update_ghost() -> void:
 
 func _remove_target() -> void:
 	var target := _target()
-	if target != null and target.is_in_group("machine"):
+	if target == null:
+		return
+	if target.is_in_group("machine"):
 		Factory.try_remove_machine(PLAYER_ID, target.get_meta("cell"))
+	elif target.is_in_group("helper"):
+		Factory.try_remove_helper(PLAYER_ID, target.get_meta("helper_id"))
 
 
 ## O que está no centro da tela (ou null).

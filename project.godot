@@ -30,6 +30,7 @@ window/size/viewport_height=720
 3d_physics/layer_2="objects"
 3d_physics/layer_3="navigation_blocker"
 3d_physics/layer_4="machines"
+3d_physics/layer_5="players"
 
 [input]
 

@@ -31,6 +31,7 @@ func _init() -> void:
 	test_take_from_pile()
 	test_factory()
 	test_factory_backpressure()
+	test_helpers()
 	print("%d falha(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -369,4 +370,124 @@ func test_factory_backpressure() -> void:
 	var coin_before: int = gs.coins
 	var held_before: int = gs.held_items(1).size()
 	check(not f.try_insert_from_player(1, a + Vector2i(-2, 0)) and gs.held_items(1).size() == held_before and gs.coins == coin_before, "mão vazia ou caixa cheia: nada entra")
+	_cleanup_factory(gs, f)
+
+
+func _helper_setup() -> Array:
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	var bin_cell := Vector2i(0, 12)
+	f.try_place_machine(1, "bin", bin_cell, 0)
+	var id := 10
+	gs.objects[id].clean = true
+	gs.objects[id].where = gs.Where.MACHINE
+	f.machines[bin_cell].items.append({id = id, t = 0.0})
+	return [gs, f, bin_cell, id]
+
+
+func test_helpers() -> void:
+	print("Auxiliares")
+	check(Rules.nearest_job(Vector3.ZERO, [{pos = Vector3(5, 0, 0)}, {pos = Vector3(1, 0, 0)}]) == 1, "escolhe a caixa mais próxima")
+	check(Rules.nearest_job(Vector3.ZERO, []) == -1, "sem candidatos devolve -1")
+
+	var setup := _helper_setup()
+	var gs = setup[0]
+	var f = setup[1]
+	var bin_cell: Vector2i = setup[2]
+	var id: int = setup[3]
+	check(f.try_buy_helper(1), "compra um auxiliar")
+	var h: int = f.helpers.keys()[0]
+	check(f.helpers[h].pos == Vector3(0, 0, 15) and f.helper_target(h) == f.helpers[h].pos, "nasce no spawn e parado fica onde está")
+	f.step(0.1)
+	check(f.helpers[h].phase == "to_bin" and f.machines[bin_cell].items[0].reserved_by == h, "auxiliar reserva o objeto e vai à caixa")
+	check(f.helper_target(h) == Rules.cell_center(bin_cell, 1.0), "alvo em to_bin é o centro da caixa")
+	f.helper_arrived(h)
+	check(f.helpers[h].phase == "to_shelf" and gs.objects[id].where == gs.Where.HELPER and f.machines[bin_cell].items.is_empty(), "pega o objeto")
+	check(f.helper_target(h) == Rules.corridor_entry(gs.objects[id].category), "alvo em to_shelf é a entrada do corredor")
+	var coins_before: int = gs.coins
+	f.helper_arrived(h)
+	check(gs.objects[id].where == gs.Where.SHELF and gs.coins > coins_before and f.helpers[h].phase == "idle", "guarda e paga")
+	_cleanup_factory(gs, f)
+
+	setup = _helper_setup()
+	gs = setup[0]
+	f = setup[1]
+	bin_cell = setup[2]
+	id = setup[3]
+	f.try_buy_helper(1)
+	h = f.helpers.keys()[0]
+	f.step(0.1)
+	f.try_remove_machine(1, bin_cell)
+	check(f.helpers[h].phase == "idle" and f.helpers[h].item == -1, "caixa removida em to_bin: auxiliar volta a idle")
+	check(gs.objects[id].where == gs.Where.FLOOR, "caixa removida: o objeto vai para o chão")
+	_cleanup_factory(gs, f)
+
+	setup = _helper_setup()
+	gs = setup[0]
+	f = setup[1]
+	bin_cell = setup[2]
+	id = setup[3]
+	f.try_buy_helper(1)
+	f.try_buy_helper(1)
+	f.step(0.1)
+	var going: Array = f.helpers.values().filter(func(x): return x.phase == "to_bin")
+	check(going.size() == 1 and f.helpers.has(f.machines[bin_cell].items[0].reserved_by), "dois auxiliares, um objeto: só um reserva")
+	check(f.helpers.values().filter(func(x): return x.phase == "idle").size() == 1, "o outro continua parado")
+	_cleanup_factory(gs, f)
+
+	setup = _helper_setup()
+	gs = setup[0]
+	f = setup[1]
+	bin_cell = setup[2]
+	id = setup[3]
+	f.try_buy_helper(1)
+	h = f.helpers.keys()[0]
+	f.step(0.1)
+	f.helper_arrived(h)
+	var cat: int = gs.objects[id].category
+	gs.shelves[cat].resize(gs.shelf_capacity(cat))
+	var messages := []
+	gs.message.connect(func(t): messages.append(t))
+	coins_before = gs.coins
+	f.helper_arrived(h)
+	check(gs.objects[id].where == gs.Where.FLOOR and gs.coins == coins_before and f.helpers[h].phase == "idle", "corredor cheio em to_shelf: objeto vai ao chão sem pagar")
+	check(messages.size() == 1, "corredor cheio em to_shelf: emite aviso")
+	check(gs.objects[id].transform.origin.distance_to(Rules.corridor_entry(cat)) < 1.0, "objeto cai perto da entrada")
+	_cleanup_factory(gs, f)
+
+	setup = _helper_setup()
+	gs = setup[0]
+	f = setup[1]
+	bin_cell = setup[2]
+	id = setup[3]
+	f.try_buy_helper(1)
+	h = f.helpers.keys()[0]
+	f.step(0.1)
+	var price_paid: int = f.helpers[h].paid
+	coins_before = gs.coins
+	check(f.try_remove_helper(1, h) and gs.coins == coins_before + price_paid and f.helpers.is_empty(), "remover auxiliar devolve o valor pago")
+	check(not f.machines[bin_cell].items[0].has("reserved_by"), "remover em to_bin solta a reserva")
+	check(gs.upgrade_level("helper") == 0, "remover baixa a contagem de preço")
+	f.try_buy_helper(1)
+	h = f.helpers.keys()[0]
+	f.step(0.1)
+	f.helper_arrived(h)
+	f.try_remove_helper(1, h)
+	check(gs.objects[id].where == gs.Where.FLOOR, "remover carregando larga o objeto no chão")
+	_cleanup_factory(gs, f)
+
+	setup = _helper_setup()
+	gs = setup[0]
+	f = setup[1]
+	bin_cell = setup[2]
+	id = setup[3]
+	gs.objects[id].clean = false
+	f.try_buy_helper(1)
+	messages = []
+	gs.message.connect(func(t): messages.append(t))
+	f.step(0.1)
+	f.step(0.1)
+	check(f.helpers.values()[0].phase == "idle" and messages == ["Caixa com objeto sujo."], "objeto sujo na caixa: ignora e avisa uma vez")
+	f.step(5.0)
+	check(messages.size() == 2, "o aviso volta depois de 5 s")
 	_cleanup_factory(gs, f)

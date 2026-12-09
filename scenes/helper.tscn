@@ -1,0 +1,53 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/helper.gd" id="1_helper"]
+
+[sub_resource type="CapsuleShape3D" id="capsule_shape"]
+radius = 0.3
+height = 1.0
+
+[sub_resource type="CapsuleMesh" id="capsule_mesh"]
+radius = 0.3
+height = 1.0
+
+[sub_resource type="StandardMaterial3D" id="body_material"]
+albedo_color = Color(0.92, 0.92, 0.95, 1)
+metallic = 0.5
+roughness = 0.4
+
+[sub_resource type="SphereMesh" id="head_mesh"]
+radius = 0.22
+height = 0.44
+
+[sub_resource type="StandardMaterial3D" id="head_material"]
+albedo_color = Color(0.1, 0.9, 0.85, 1)
+emission_enabled = true
+emission = Color(0.1, 0.9, 0.85, 1)
+emission_energy_multiplier = 0.6
+
+[node name="Helper" type="CharacterBody3D"]
+collision_layer = 8
+collision_mask = 1
+script = ExtResource("1_helper")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("capsule_shape")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("capsule_mesh")
+material_override = SubResource("body_material")
+
+[node name="Head" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+mesh = SubResource("head_mesh")
+material_override = SubResource("head_material")
+
+[node name="Carried" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.7, 0)
+visible = false
+
+[node name="Agent" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.4
+target_desired_distance = 0.5

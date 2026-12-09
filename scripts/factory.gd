@@ -16,9 +16,17 @@ const ITEM_HEIGHT := 0.5
 
 signal machine_added(cell: Vector2i)
 signal machine_removed(cell: Vector2i)
+signal helper_added(id: int)
+signal helper_removed(id: int)
+
+const WARNING_INTERVAL := 5.0
 
 ## Vector2i da célula -> {type, dir, filter, paid, items: [{id, t}], timer}
 var machines := {}
+## id -> {pos, phase: "idle" | "to_bin" | "to_shelf", bin: Vector2i, item: int, paid: int}.
+## O item reservado na caixa leva `reserved_by = id` até o auxiliar pegá-lo.
+var helpers := {}
+var next_helper_id := 1
 var state: Node
 
 var _cell_size := 1.0
@@ -30,6 +38,9 @@ var _washer_time := 0.0
 var _washer_capacity := 0
 var _arm_interval := 0.0
 var _bin_capacity := 0
+var _helper_spawn := Vector3.ZERO
+var _dirty_warning_left := 0.0
+var _full_warning_left := 0.0
 
 
 func _ready() -> void:
@@ -45,6 +56,7 @@ func _ready() -> void:
 	_washer_capacity = cfg.get_value("machines", "washer_capacity")
 	_arm_interval = cfg.get_value("machines", "arm_interval")
 	_bin_capacity = cfg.get_value("machines", "bin_capacity")
+	_helper_spawn = cfg.get_value("helpers", "spawn")
 
 
 func _physics_process(delta: float) -> void:
@@ -103,6 +115,7 @@ func try_remove_machine(_player_id: int, cell: Vector2i) -> bool:
 		return false
 	var machine: Dictionary = machines[cell]
 	machines.erase(cell)
+	_release_bin(cell)
 	state.refund(machine.type, machine.paid)
 	var center := Rules.cell_center(cell, _cell_size)
 	var count: int = machine.items.size()
@@ -177,6 +190,7 @@ func step(delta: float) -> void:
 				_step_washer(cell, machine, delta)
 			"arm":
 				_step_arm(cell, machine, delta)
+	_step_helpers(delta)
 
 
 func _step_belt(cell: Vector2i, machine: Dictionary, delta: float) -> void:
@@ -223,3 +237,143 @@ func item_position(cell: Vector2i, item: Dictionary) -> Vector3:
 	var dir := Vector2(Rules.DIRS[machine.dir])
 	var along: float = (item.t - 0.5) * _cell_size
 	return center + Vector3(dir.x, 0.0, dir.y) * along
+
+
+func try_buy_helper(_player_id: int) -> bool:
+	var paid: int = state.spend("helper")
+	if paid < 0:
+		return false
+	var id := next_helper_id
+	next_helper_id += 1
+	helpers[id] = {pos = _helper_spawn, phase = "idle", bin = Vector2i.ZERO, item = -1, paid = paid}
+	helper_added.emit(id)
+	return true
+
+
+func try_remove_helper(_player_id: int, helper_id: int) -> bool:
+	if not helpers.has(helper_id):
+		return false
+	var helper: Dictionary = helpers[helper_id]
+	helpers.erase(helper_id)
+	state.refund("helper", helper.paid)
+	if helper.phase == "to_bin":
+		_unreserve(helper.bin, helper.item)
+	elif helper.phase == "to_shelf":
+		var obj: Dictionary = state.objects[helper.item]
+		var at: Vector3 = helper.pos + Vector3.UP * Rules.HALF_HEIGHTS[obj.category]
+		state.place_on_floor(helper.item, Transform3D(obj.transform.basis, at))
+	helper_removed.emit(helper_id)
+	return true
+
+
+func set_helper_position(helper_id: int, pos: Vector3) -> void:
+	if helpers.has(helper_id):
+		helpers[helper_id].pos = pos
+
+
+## Para onde o auxiliar deve ir agora: a caixa, a entrada do corredor, ou ficar onde está.
+func helper_target(helper_id: int) -> Vector3:
+	var helper: Dictionary = helpers[helper_id]
+	match helper.phase:
+		"to_bin":
+			return Rules.cell_center(helper.bin, _cell_size)
+		"to_shelf":
+			return Rules.corridor_entry(state.objects[helper.item].category)
+	return helper.pos
+
+
+func helper_arrived(helper_id: int) -> void:
+	if not helpers.has(helper_id):
+		return
+	var helper: Dictionary = helpers[helper_id]
+	if helper.phase == "to_bin":
+		var taken := false
+		if machines.has(helper.bin):
+			var items: Array = machines[helper.bin].items
+			var index: int = items.find_custom(func(it: Dictionary) -> bool: return it.id == helper.item)
+			if index >= 0:
+				items.remove_at(index)
+				state.objects[helper.item].where = state.Where.HELPER
+				helper.phase = "to_shelf"
+				taken = true
+		if not taken:
+			helper.phase = "idle"
+			helper.item = -1
+	elif helper.phase == "to_shelf":
+		var id: int = helper.item
+		var problem: String = state.store_object(id, Transform3D(Basis(), helper.pos + Vector3.UP))
+		if problem != "":
+			# Espalha pela id para vários objetos não caírem exatamente no mesmo ponto.
+			var category: int = state.objects[id].category
+			var angle := id * 2.4
+			var at: Vector3 = Rules.corridor_entry(category) + Vector3(cos(angle), 0.0, sin(angle)) * 0.4 + Vector3.UP * Rules.HALF_HEIGHTS[category]
+			state.place_on_floor(id, Transform3D(state.objects[id].transform.basis, at))
+			state.message.emit(problem)
+		helper.phase = "idle"
+		helper.item = -1
+
+
+func _unreserve(cell: Vector2i, id: int) -> void:
+	if not machines.has(cell):
+		return
+	for item: Dictionary in machines[cell].items:
+		if item.id == id:
+			item.erase("reserved_by")
+
+
+## Os auxiliares a caminho de uma caixa que sumiu largam a reserva.
+func _release_bin(cell: Vector2i) -> void:
+	for helper: Dictionary in helpers.values():
+		if helper.phase == "to_bin" and helper.bin == cell:
+			helper.phase = "idle"
+			helper.item = -1
+
+
+## Quantos objetos da categoria já têm vaga prometida: os que um auxiliar leva ou vai buscar.
+func _claimed(category: int) -> int:
+	var count := 0
+	for helper: Dictionary in helpers.values():
+		if helper.phase != "idle" and state.objects[helper.item].category == category:
+			count += 1
+	return count
+
+
+func _step_helpers(delta: float) -> void:
+	if helpers.is_empty():
+		return
+	_dirty_warning_left -= delta
+	_full_warning_left -= delta
+	var jobs: Array = []
+	var dirty_waiting := false
+	var full_waiting := false
+	for cell: Vector2i in machines:
+		var machine: Dictionary = machines[cell]
+		if machine.type != "bin":
+			continue
+		for item: Dictionary in machine.items:
+			if item.has("reserved_by"):
+				continue
+			var obj: Dictionary = state.objects[item.id]
+			if not obj.clean:
+				dirty_waiting = true
+			elif state.shelves[obj.category].size() + _claimed(obj.category) >= state.shelf_capacity(obj.category):
+				full_waiting = true
+			else:
+				jobs.append({pos = Rules.cell_center(cell, _cell_size), cell = cell, id = item.id, item = item})
+	if dirty_waiting and _dirty_warning_left <= 0.0:
+		_dirty_warning_left = WARNING_INTERVAL
+		state.message.emit("Caixa com objeto sujo.")
+	if full_waiting and _full_warning_left <= 0.0:
+		_full_warning_left = WARNING_INTERVAL
+		state.message.emit("Corredor cheio.")
+	for helper_id: int in helpers.keys():
+		var helper: Dictionary = helpers[helper_id]
+		if helper.phase != "idle" or jobs.is_empty():
+			continue
+		var index := Rules.nearest_job(helper.pos, jobs)
+		var job: Dictionary = jobs[index]
+		jobs.remove_at(index)
+		job.item.reserved_by = helper_id
+		helper.phase = "to_bin"
+		helper.bin = job.cell
+		helper.item = job.id

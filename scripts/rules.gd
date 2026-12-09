@@ -83,6 +83,18 @@ static func rects_touch(a: Rect2, b: Rect2) -> bool:
 	return (is_zero_approx(x_gap) and y_overlap > 0.0) or (is_zero_approx(y_gap) and x_overlap > 0.0)
 
 
+## Índice do candidato ({pos}) mais perto de `from`, ou -1 se não há nenhum.
+static func nearest_job(from: Vector3, candidates: Array) -> int:
+	var best := -1
+	var best_distance := INF
+	for i in candidates.size():
+		var distance: float = from.distance_squared_to(candidates[i].pos)
+		if distance < best_distance:
+			best = i
+			best_distance = distance
+	return best
+
+
 ## Preço do próximo nível: base × crescimento^n, arredondado.
 static func cost(base: float, growth: float, n: int) -> int:
 	return roundi(base * pow(growth, n))

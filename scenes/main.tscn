@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://scripts/zones.gd" id="5_zones"]
 [ext_resource type="PackedScene" path="res://scenes/shop.tscn" id="6_shop"]
 [ext_resource type="Script" path="res://scripts/factory_view.gd" id="7_view"]
+[ext_resource type="Script" path="res://scripts/helpers.gd" id="8_helpers"]
+[ext_resource type="Script" path="res://scripts/navigation.gd" id="9_navigation"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 
@@ -48,13 +50,21 @@ size = Vector3(1.6, 0.9, 0.8)
 [sub_resource type="BoxShape3D" id="bench_shape"]
 size = Vector3(1.6, 0.9, 0.8)
 
+[sub_resource type="NavigationMesh" id="navigation_mesh"]
+geometry_parsed_geometry_type = 1
+geometry_collision_mask = 5
+geometry_source_geometry_mode = 1
+geometry_source_group_name = &"nav_source"
+agent_radius = 0.5
+agent_max_climb = 0.25
+
 [sub_resource type="BoxMesh" id="terminal_mesh"]
 size = Vector3(0.8, 1.2, 0.6)
 
 [sub_resource type="BoxShape3D" id="terminal_shape"]
 size = Vector3(0.8, 1.2, 0.6)
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" groups=["nav_source"]]
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("environment")
@@ -121,6 +131,9 @@ script = ExtResource("5_zones")
 [node name="FactoryView" type="Node3D" parent="."]
 script = ExtResource("7_view")
 
+[node name="Helpers" type="Node3D" parent="."]
+script = ExtResource("8_helpers")
+
 [node name="HUD" parent="." node_paths=PackedStringArray("player") instance=ExtResource("3_hud")]
 player = NodePath("../Player")
 
@@ -176,5 +189,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 text = "LOJA (E)"
 font_size = 64
 outline_size = 12
+
+[node name="Navigation" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("navigation_mesh")
+script = ExtResource("9_navigation")
 
 [connection signal="place_requested" from="Shop" to="Player" method="start_placing"]
