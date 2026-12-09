@@ -110,6 +110,7 @@ func test_game_state() -> void:
 	var messages := []
 	gs.message.connect(func(text): messages.append(text))
 	gs._ready()
+	gs.coins = 0
 	var count: int = gs.config.get_value("pile", "count")
 	check(gs.objects.size() == count and gs.pile_count == count, "gera %d objetos na pilha" % count)
 
@@ -143,6 +144,7 @@ func test_purchases_and_stack() -> void:
 	var gs = GameStateScript.new()
 	gs.timings_path = "user://test_timings.csv"
 	gs._ready()
+	gs.coins = 0
 	gs.coins = 5
 	check(not gs.try_buy(1, "carry") and gs.coins == 5 and gs.upgrade_level("carry") == 0, "sem moedas: recusa e não cobra")
 	gs.coins = 1000
@@ -182,6 +184,7 @@ func test_section_bonus() -> void:
 	var gs = GameStateScript.new()
 	gs.timings_path = "user://test_timings.csv"
 	gs._ready()
+	gs.coins = 0
 	var per_section: int = gs.config.get_value("shelf", "columns") * gs.config.get_value("shelf", "rows")
 	var cat: int = gs.objects[0].category
 	gs.shelves[cat].resize(per_section - 1)
@@ -201,6 +204,7 @@ func test_zones() -> void:
 	var gs = GameStateScript.new()
 	gs.timings_path = "user://test_timings.csv"
 	gs._ready()
+	gs.coins = 0
 	gs.coins = 99
 	check(not gs.try_buy_zone(1, "deposito") and gs.zones_unlocked == ["oficina"], "zona sem moedas: recusa")
 	gs.coins = 100
@@ -228,6 +232,7 @@ func test_sections() -> void:
 	var gs = GameStateScript.new()
 	gs.timings_path = "user://test_timings.csv"
 	gs._ready()
+	gs.coins = 0
 	check(Rules.sections_allowed(false, 6, 1) == 1 and Rules.sections_allowed(true, 6, 1) == 6, "seções permitidas dependem do Depósito")
 	check(Rules.completes_section(199, 200) and not Rules.completes_section(200, 200), "vaga 199 fecha a seção 0")
 	check(Rules.corridor_origin(2) == Vector3(-12, 0, 8) and Rules.corridor_entry(2) == Vector3(-10.8, 0, 9), "origem e entrada do corredor")
@@ -250,6 +255,7 @@ func test_sections() -> void:
 func _factory_for(gs) -> Node:
 	gs.timings_path = "user://test_timings.csv"
 	gs._ready()
+	gs.coins = 0
 	gs.coins = 100000
 	gs.zones_unlocked = ["oficina", "deposito", "linha"]
 	var f = FactoryScript.new()
@@ -269,6 +275,7 @@ func test_take_from_pile() -> void:
 	print("Retirar da pilha")
 	var gs = GameStateScript.new()
 	gs._ready()
+	gs.coins = 0
 	var count: int = gs.pile_count
 	var top := -1
 	for id in gs.objects.size():
@@ -592,6 +599,7 @@ func _fresh_pair() -> Array:
 	var gs2 = GameStateScript.new()
 	gs2.timings_path = "user://test_timings.csv"
 	gs2._ready()
+	gs2.coins = 0
 	var f2 = FactoryScript.new()
 	f2.state = gs2
 	f2._ready()
