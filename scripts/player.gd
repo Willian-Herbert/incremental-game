@@ -69,6 +69,8 @@ func _interact() -> void:
 	if GameState.held_by(PLAYER_ID) == -1:
 		if target.has_meta("object_id"):
 			GameState.try_pick(PLAYER_ID, target.get_meta("object_id"))
+	elif target.is_in_group("shelf"):
+		GameState.try_store(PLAYER_ID, target.category, hand.global_transform)
 	elif target.is_in_group("floor"):
 		var id := GameState.held_by(PLAYER_ID)
 		var height: float = Rules.HALF_HEIGHTS[GameState.objects[id].category]
