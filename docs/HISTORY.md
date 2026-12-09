@@ -15,9 +15,11 @@ Registro do que foi feito, por data, com as decisões tomadas. O mais recente fi
 - Malha de navegação refeita em tempo de execução (com atraso para juntar pedidos) quando máquinas ou zonas mudam.
 - Salvar: foto do estado na thread principal (~8 ms) e escrita (JSON, arquivo temporário e renomear) numa thread separada, para o autosave não travar ~125 ms a cada 30 s; o salvamento ao fechar é síncrono. O arquivo é validado por inteiro antes de aplicar; inválido = aviso e jogo novo. Ao carregar, todo auxiliar fica parado, objetos na mão ou no auxiliar vão para o chão e as reservas são limpas, então nada disso precisa ser salvo.
 - Em modo headless o salvamento fica desligado, e `OFICINA_SAVE` troca o caminho: nenhum teste ou script toca o save real nem o `timings.csv` do jogador.
-- Valores de economia, tempo e quantidade ficam em `config/game.cfg`; só a geometria dos corredores ficou no código (`rules.gd`).
+- Valores de economia, tempo e quantidade ficam em `config/game.cfg`. Ficaram no código: a geometria dos corredores (`rules.gd`), o alcance do braço (1,5 m) e a folga da pilha (0,5 m) em `factory.gd`, e o intervalo dos avisos (5 s). As células reservadas (corredores, bancada, terminal, nascimentos) estão em `[grid] blocked`.
 - Bônus de seção completa: 50 moedas (200 vagas), no lugar dos 25 de 100 vagas que o design previa.
 - Processo: spec e plano escritos antes (`docs/superpowers/`), uma tarefa por vez com revisão independente depois de cada uma; as revisões acharam e levaram a correções em 4 tarefas (cercas de zona, linhas da loja recriadas a cada 0,5 s que perdiam cliques, linha de auxiliar que nunca chegou à loja, save que aplicava pela metade e travava o autosave). O autoteste sai com 0 mesmo quando um script imprime `SCRIPT ERROR`, então toda validação também procura `ERROR` na saída.
+
+**Rodada final de correções (revisão da branch inteira):** malha de navegação refeita ao comprar seção (o auxiliar batia na parede nova); `[grid] blocked` completado com bancada, terminal e nascimentos; save recusado vira `.bad`; chave `[helpers] carry` removida (não era lida); registro de tempos ganha linha de reembolso (custo negativo), separador `# new run` e caminho derivado de `OFICINA_SAVE`. Autoteste de 168 para 181 verificações.
 
 **Medições:** em janela, sem vsync, RTX 4070, pilha de 5.000 à vista + 5 corredores com 2 seções cheias + linha completa: ~966 FPS com 3 auxiliares (892 chamadas de desenho, 2,52 milhões de triângulos) e ~993 FPS sem auxiliares (885 chamadas, 2,45 milhões). Semana 1 era ~1.450 FPS (223 chamadas, 1,47 milhão). Detalhes e suspeitas em `docs/PROGRESS.md`.
 
@@ -43,6 +45,8 @@ Registro do que foi feito, por data, com as decisões tomadas. O mais recente fi
 | `70dd662` | Correção: linha do auxiliar na loja, sala do corredor e auxiliares travados |
 | `82bb52f` | Salvar e carregar, autosave e novo jogo |
 | `13d7ce9` | Validação completa do save e escrita fora da thread principal |
+| `f7d8bc4` | Documentação da semana 2 |
+| `656b38d` | Correções da revisão final: malha em seções novas, células reservadas, save .bad, registro de tempos |
 
 ## 2026-12-09: semana 1 do protótipo
 

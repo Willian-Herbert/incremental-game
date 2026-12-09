@@ -30,7 +30,7 @@ Pela linha de comando, sem abrir o editor:
 | Espaço | pular |
 | E | pegar / guardar na prateleira / soltar no chão |
 | E (segurar na bancada) | restaurar o objeto sujo na mão (1,5 s) |
-| E (segurar na pilha, com o ímã) | pegar vários objetos em sequência |
+| E (segurar na pilha ou num objeto solto, com o ímã) | pegar vários objetos em sequência, também os soltos no chão |
 | E no terminal | abrir a loja (Esc ou "Fechar" para sair) |
 | E numa placa de seção | comprar mais uma seção para o corredor |
 | E numa cerca | comprar a zona atrás dela |
@@ -67,8 +67,14 @@ Na loja, "Novo jogo" apaga o progresso depois de uma confirmação.
 - O jogo salva sozinho a cada 30 s e ao fechar a janela, em `user://save.json`.
   Sem janela (testes, `--headless`) o salvamento fica desligado. A variável de
   ambiente `OFICINA_SAVE` troca o caminho do arquivo, para scripts descartáveis.
-- Cada compra é registrada em `user://timings.csv` (segundos de jogo, item,
-  custo), para balancear o tempo até a primeira compra e a primeira máquina.
+- Cada compra é registrada em `user://timings.csv`, uma linha por evento no
+  formato `segundos de jogo,item,custo`, para balancear o tempo até a primeira
+  compra e a primeira máquina. Custo negativo é reembolso (remover uma máquina
+  ou um auxiliar, o que também acontece ao mover uma máquina), e a linha
+  `# new run` marca um jogo novo (o tempo volta a zero). Com `OFICINA_SAVE`
+  definida, o registro vai para `<nome do save>.timings.csv` na mesma pasta.
+- Um save recusado (corrompido ou de versão incompatível) é renomeado para
+  `save.json.bad` antes de começar um jogo novo.
 
 Todos os valores (quantidade, chance de raro, tempos, moedas, tamanho das
 prateleiras, velocidade) ficam em [`config/game.cfg`](config/game.cfg), em
@@ -131,7 +137,8 @@ tests/self_test.gd     autoteste
   fica pronta. `$` é atalho de `get_node()`.
 - **Sinais** são callbacks: `GameState.held_changed.connect(minha_funcao)`.
 - **Autoload** é um nó global criado antes da cena principal, acessível pelo
-  nome em qualquer script. Aqui, `GameState`.
+  nome em qualquer script. Aqui são três: `GameState` (estado), `Factory`
+  (máquinas e auxiliares) e `SaveGame` (salvar e carregar).
 - **Grupos** são etiquetas em nós (`"shelf"`, `"bench"`, `"floor"`); o jogador
   usa isso para saber no que está mirando.
 - **`res://`** é a pasta do projeto. A pasta `.godot/` é cache do editor e não
