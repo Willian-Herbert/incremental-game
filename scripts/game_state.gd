@@ -9,13 +9,15 @@ extends Node
 
 const Rules = preload("res://scripts/rules.gd")
 
-enum Where { PILE, HAND, FLOOR, SHELF }
+enum Where { PILE, HAND, FLOOR, SHELF, MACHINE, HELPER }
 
 signal object_picked(id: int, from: int)  # from é um Where (PILE ou FLOOR)
 signal object_dropped(id: int)
 signal object_stored(id: int, slot: int, from: Transform3D)
 signal held_changed(player_id: int)
 signal message(text: String)
+signal purchased(item: String, cost: int)
+signal section_completed(category: int, section: int)
 
 var config := ConfigFile.new()
 ## Um Dictionary por objeto: category, rare, clean, where, transform, slot.
@@ -23,10 +25,20 @@ var config := ConfigFile.new()
 var objects: Array[Dictionary] = []
 ## Uma lista de ids por categoria; a posição na lista é a vaga.
 var shelves: Array = [[], [], [], [], []]
-## id do jogador -> id do objeto na mão (sem entrada = mão vazia).
+## id do jogador -> pilha de ids na mão (o topo é o último; sem entrada = mão vazia).
 var held := {}
 var coins := 0
 var pile_count := 0
+## Seções compradas por categoria (cada uma tem columns x rows vagas).
+var sections: Array = [1, 1, 1, 1, 1]
+## id do item -> quantas vezes foi comprado. Global à oficina, como as moedas.
+var purchases := {}
+var play_time := 0.0
+var timings_path := "user://timings.csv"
+
+
+func _process(delta: float) -> void:
+	play_time += delta
 
 
 func _ready() -> void:  # autoloads ficam prontos antes da cena principal
@@ -63,12 +75,68 @@ func generate_pile() -> void:
 	pile_count = count
 
 
-func held_by(player_id: int) -> int:
-	return held.get(player_id, -1)
+func held_items(player_id: int) -> Array:
+	return held.get(player_id, [])
+
+
+func upgrade_level(item: String) -> int:
+	return purchases.get(item, 0)
+
+
+func carry_capacity() -> int:
+	return Rules.carry_capacity(config.get_value("upgrades", "carry_capacity"), upgrade_level("carry"))
+
+
+func price(item: String) -> int:
+	var spec: Array = config.get_value("costs", item)
+	return Rules.cost(spec[0], spec[1], upgrade_level(item))
+
+
+func shelf_capacity(category: int) -> int:
+	var per_section: int = config.get_value("shelf", "columns") * config.get_value("shelf", "rows")
+	return sections[category] * per_section
+
+
+## Devolve o valor pago, ou -1 (com aviso) se não pôde comprar.
+func spend(item: String) -> int:
+	var spec: Array = config.get_value("costs", item)
+	if not Rules.can_buy(upgrade_level(item), spec[2]):
+		message.emit("Nível máximo.")
+		return -1
+	var cost := price(item)
+	if coins < cost:
+		message.emit("Moedas insuficientes.")
+		return -1
+	coins -= cost
+	purchases[item] = upgrade_level(item) + 1
+	_log_timing(item, cost)
+	purchased.emit(item, cost)
+	return cost
+
+
+## Desfaz um spend() quando a compra não pôde ser concluída (ex.: sem lugar para o objeto).
+func refund(item: String, paid: int) -> void:
+	purchases[item] = upgrade_level(item) - 1
+	coins += paid
+
+
+func try_buy(_player_id: int, item: String) -> bool:
+	return spend(item) >= 0
+
+
+func _log_timing(item: String, cost: int) -> void:
+	var file := FileAccess.open(timings_path, FileAccess.READ_WRITE if FileAccess.file_exists(timings_path) else FileAccess.WRITE)
+	if file == null:
+		push_warning("Não consegui gravar %s" % timings_path)
+		return
+	file.seek_end()
+	file.store_string("%d,%s,%d
+" % [int(play_time), item, cost])
 
 
 func try_pick(player_id: int, id: int) -> void:
-	if held_by(player_id) != -1:
+	var stack := held_items(player_id)
+	if stack.size() >= carry_capacity():
 		return
 	var obj := objects[id]
 	var from: int = obj.where
@@ -77,50 +145,81 @@ func try_pick(player_id: int, id: int) -> void:
 	if from == Where.PILE:
 		pile_count -= 1
 	obj.where = Where.HAND
-	held[player_id] = id
+	stack.append(id)
+	held[player_id] = stack
 	object_picked.emit(id, from)
 	held_changed.emit(player_id)
 
 
 ## from: de onde a animação de encaixe começa (a mão de quem guardou).
+## Guarda os objetos da mão que entram nesta prateleira; o resto continua na mão.
 func try_store(player_id: int, shelf_category: int, from: Transform3D) -> void:
-	var id := held_by(player_id)
-	if id == -1:
-		return
+	var first_problem := ""
+	var stored := false
+	for id in held_items(player_id).duplicate():
+		if objects[id].category != shelf_category:
+			if first_problem == "":
+				first_problem = Rules.store_problem(shelf_category, 0, 1, objects[id])
+			continue
+		var problem := store_object(id, from)
+		if problem == "":
+			stored = true
+		elif first_problem == "":
+			first_problem = problem
+	if not stored and first_problem != "":
+		message.emit(first_problem)
+
+
+## Guarda no corredor da categoria do objeto. Devolve "" ou o aviso.
+func store_object(id: int, from: Transform3D) -> String:
 	var obj := objects[id]
-	var slots: int = config.get_value("shelf", "columns") * config.get_value("shelf", "rows")
-	var problem := Rules.store_problem(shelf_category, shelves[shelf_category].size(), slots, obj)
+	var cat: int = obj.category
+	var problem := Rules.store_problem(cat, shelves[cat].size(), shelf_capacity(cat), obj)
 	if problem != "":
-		message.emit(problem)
-		return
+		return problem
 	var value := Rules.coin_value(obj.rare, config.get_value("economy", "coins_common"), config.get_value("economy", "coins_rare"))
 	obj.where = Where.SHELF
-	obj.slot = shelves[shelf_category].size()
-	shelves[shelf_category].append(id)
-	held.erase(player_id)
+	obj.slot = shelves[cat].size()
+	shelves[cat].append(id)
 	coins += value
+	var per_section: int = config.get_value("shelf", "columns") * config.get_value("shelf", "rows")
+	var slot: int = obj.slot
+	var completed: bool = (slot + 1) % per_section == 0
+	if completed:
+		coins += config.get_value("economy", "section_bonus") as int
 	if obj.rare:
 		message.emit("Raro guardado! +%d moedas" % value)
+	for player_id in held.keys():
+		if held[player_id].has(id):
+			held[player_id].erase(id)
+			held_changed.emit(player_id)
 	object_stored.emit(id, obj.slot, from)
-	held_changed.emit(player_id)
+	if completed:
+		section_completed.emit(cat, slot / per_section)
+	return ""
 
 
+## Limpa o primeiro objeto sujo da mão.
 func restore(player_id: int) -> void:
-	var id := held_by(player_id)
-	if id == -1 or objects[id].clean:
+	for id in held_items(player_id):
+		if not objects[id].clean:
+			objects[id].clean = true
+			if objects[id].rare:
+				message.emit("Objeto raro encontrado!")
+			held_changed.emit(player_id)
+			return
+
+
+## Solta o objeto do topo da mão.
+func drop(player_id: int, where: Transform3D) -> void:
+	var stack := held_items(player_id)
+	if stack.is_empty():
 		return
-	objects[id].clean = true
-	if objects[id].rare:
-		message.emit("Objeto raro encontrado!")
+	place_on_floor(stack.pop_back(), where)
 	held_changed.emit(player_id)
 
 
-func drop(player_id: int, where: Transform3D) -> void:
-	var id := held_by(player_id)
-	if id == -1:
-		return
+func place_on_floor(id: int, where: Transform3D) -> void:
 	objects[id].where = Where.FLOOR
 	objects[id].transform = where
-	held.erase(player_id)
 	object_dropped.emit(id)
-	held_changed.emit(player_id)

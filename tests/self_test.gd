@@ -23,6 +23,8 @@ func _init() -> void:
 	test_rare_roll()
 	test_game_state()
 	test_economy_rules()
+	test_purchases_and_stack()
+	test_section_bonus()
 	print("%d falha(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -95,23 +97,81 @@ func test_game_state() -> void:
 	var id := 0
 	var cat: int = gs.objects[id].category
 	gs.try_pick(1, id)
-	check(gs.held_by(1) == id and gs.pile_count == count - 1, "pegar tira da pilha e põe na mão")
+	check(gs.held_items(1) == [id] and gs.pile_count == count - 1, "pegar tira da pilha e põe na mão")
 	gs.try_pick(1, 1)
-	check(gs.held_by(1) == id, "mão ocupada não pega outro")
+	check(gs.held_items(1) == [id], "mão ocupada não pega outro")
 
 	gs.try_store(1, cat, Transform3D())
-	check(gs.held_by(1) == id and gs.coins == 0 and messages.size() == 1, "sujo não entra na prateleira e avisa")
+	check(gs.held_items(1) == [id] and gs.coins == 0 and messages.size() == 1, "sujo não entra na prateleira e avisa")
 	gs.restore(1)
 	check(gs.objects[id].clean, "bancada restaura")
 	gs.try_store(1, (cat + 1) % 5, Transform3D())
-	check(gs.held_by(1) == id and messages.size() >= 2, "categoria errada não entra e avisa")
+	check(gs.held_items(1) == [id] and messages.size() >= 2, "categoria errada não entra e avisa")
 	gs.try_store(1, cat, Transform3D())
 	var expected := Rules.coin_value(gs.objects[id].rare, gs.config.get_value("economy", "coins_common"), gs.config.get_value("economy", "coins_rare"))
-	check(gs.held_by(1) == -1 and gs.shelves[cat] == [id] and gs.coins == expected, "guarda na vaga 0 e paga %d" % expected)
+	check(gs.held_items(1).is_empty() and gs.shelves[cat] == [id] and gs.coins == expected, "guarda na vaga 0 e paga %d" % expected)
 
 	gs.try_pick(1, 1)
 	gs.drop(1, Transform3D())
-	check(gs.held_by(1) == -1 and gs.objects[1].where == gs.Where.FLOOR, "soltar põe no chão")
+	check(gs.held_items(1).is_empty() and gs.objects[1].where == gs.Where.FLOOR, "soltar põe no chão")
 	gs.try_pick(2, 1)
-	check(gs.held_by(2) == 1 and gs.pile_count == count - 2, "outro jogador pega do chão sem mexer na pilha")
+	check(gs.held_items(2) == [1] and gs.pile_count == count - 2, "outro jogador pega do chão sem mexer na pilha")
+	gs.free()
+
+
+func test_purchases_and_stack() -> void:
+	print("Compras e mão em pilha")
+	var gs = GameStateScript.new()
+	gs.timings_path = "user://test_timings.csv"
+	gs._ready()
+	gs.coins = 5
+	check(not gs.try_buy(1, "carry") and gs.coins == 5 and gs.upgrade_level("carry") == 0, "sem moedas: recusa e não cobra")
+	gs.coins = 1000
+	check(gs.try_buy(1, "carry") and gs.coins == 990 and gs.carry_capacity() == 3, "compra nível 1: paga 10, mão de 3")
+	gs.try_buy(1, "carry")
+	gs.try_buy(1, "carry")
+	var coins_before: int = gs.coins
+	check(not gs.try_buy(1, "carry") and gs.coins == coins_before, "nível máximo: recusa e não cobra")
+	# nível 3 = mão de 10
+	for id in 11:
+		gs.try_pick(1, id)
+	check(gs.held_items(1).size() == 10 and gs.held_items(1).back() == 9, "mão empilha até 10 e recusa o 11º")
+	for id in 10:
+		gs.objects[id].clean = true
+	var cat: int = gs.objects[0].category
+	var same := range(10).filter(func(i): return gs.objects[i].category == cat)
+	gs.try_store(1, cat, Transform3D())
+	check(gs.held_items(1).size() == 10 - same.size(), "guarda só os da categoria; o resto fica na mão")
+	check(gs.held_items(1).all(func(i): return gs.objects[i].category != cat), "nenhum da categoria sobrou na mão")
+	# corredor cheio
+	var full_cat: int = gs.objects[gs.held_items(1)[0]].category
+	gs.shelves[full_cat].resize(gs.shelf_capacity(full_cat))
+	var before: int = gs.coins
+	check(gs.store_object(gs.held_items(1)[0], Transform3D()) != "" and gs.coins == before, "corredor cheio: recusa e não paga")
+	var paid: int = gs.spend("washer")
+	var level_before: int = gs.purchases.get("washer", 0)
+	gs.refund("washer", paid)
+	check(gs.purchases.get("washer", 0) == level_before - 1 and gs.coins == before, "refund devolve moedas e a compra")
+	check(FileAccess.file_exists(gs.timings_path), "compra grava o tempo")
+	if FileAccess.file_exists(gs.timings_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(gs.timings_path))
+	gs.free()
+
+
+func test_section_bonus() -> void:
+	print("Bônus de seção completa")
+	var gs = GameStateScript.new()
+	gs.timings_path = "user://test_timings.csv"
+	gs._ready()
+	var per_section: int = gs.config.get_value("shelf", "columns") * gs.config.get_value("shelf", "rows")
+	var cat: int = gs.objects[0].category
+	gs.shelves[cat].resize(per_section - 1)
+	gs.coins = 0
+	var completed := []
+	gs.section_completed.connect(func(c, s): completed.append([c, s]))
+	gs.try_pick(1, 0)
+	gs.objects[0].clean = true
+	var expected_coins: int = Rules.coin_value(gs.objects[0].rare, 1, 50) + 50
+	check(gs.store_object(0, Transform3D()) == "" and gs.coins == expected_coins, "última vaga da seção paga o bônus de 50")
+	check(completed == [[cat, 0]], "emite section_completed(cat, 0)")
 	gs.free()

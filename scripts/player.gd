@@ -15,7 +15,8 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var speed: float
 var jump_velocity: float
 var mouse_sensitivity: float
-var restore_time: float
+var bench_restore_time: float
+var magnet_timer := 0.0
 var clean_progress := 0.0  # 0 a 1, lido pelo HUD
 
 
@@ -24,7 +25,7 @@ func _ready() -> void:
 	speed = cfg.get_value("player", "speed")
 	jump_velocity = cfg.get_value("player", "jump_velocity")
 	mouse_sensitivity = cfg.get_value("player", "mouse_sensitivity")
-	restore_time = cfg.get_value("bench", "restore_time")
+	bench_restore_time = cfg.get_value("bench", "restore_time")
 	ray.target_position = Vector3(0, 0, -cfg.get_value("player", "reach"))
 	ray.add_exception(self)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -54,24 +55,43 @@ func _physics_process(delta: float) -> void:
 	# get_vector devolve (x, y) de -1 a 1; y negativo = para frente.
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := transform.basis * Vector3(input.x, 0, input.y)
-	velocity.x = direction.x * speed
-	velocity.z = direction.z * speed
+	var current_speed: float = speed * pow(GameState.config.get_value("upgrades", "walk_factor") as float, GameState.upgrade_level("walk_speed"))
+	velocity.x = direction.x * current_speed
+	velocity.z = direction.z * current_speed
 	move_and_slide()
 	_update_cleaning(delta)
+	_update_magnet(delta)
 
 
-## Segurar E mirando na bancada com um objeto sujo na mão enche a barra.
+## Segurar E mirando na bancada com algum objeto sujo na mão enche a barra.
 func _update_cleaning(delta: float) -> void:
-	var id := GameState.held_by(PLAYER_ID)
 	var target := _target()
-	var cleaning: bool = id != -1 and not GameState.objects[id].clean 		and target != null and target.is_in_group("bench") 		and Input.is_action_pressed("interact")
+	var cleaning := Input.is_action_pressed("interact") and target != null and target.is_in_group("bench") and _has_dirty_item()
 	if not cleaning:
 		clean_progress = 0.0
 		return
+	# Lido na hora: o upgrade pode ser comprado com a barra já enchendo.
+	var restore_time: float = bench_restore_time * pow(GameState.config.get_value("upgrades", "clean_factor") as float, GameState.upgrade_level("clean_speed"))
 	clean_progress += delta / restore_time
 	if clean_progress >= 1.0:
 		clean_progress = 0.0
 		GameState.restore(PLAYER_ID)
+
+
+func _has_dirty_item() -> bool:
+	return GameState.held_items(PLAYER_ID).any(func(id): return not GameState.objects[id].clean)
+
+
+## Com o ímã, segurar E mirando na pilha pega um objeto a cada intervalo.
+func _update_magnet(delta: float) -> void:
+	var target := _target()
+	if GameState.upgrade_level("magnet") == 0 or target == null or not target.has_meta("object_id") or not Input.is_action_pressed("interact"):
+		magnet_timer = 0.0
+		return
+	magnet_timer += delta
+	if magnet_timer >= GameState.config.get_value("upgrades", "magnet_interval") as float:
+		magnet_timer = 0.0
+		GameState.try_pick(PLAYER_ID, target.get_meta("object_id"))
 
 
 ## O que está no centro da tela (ou null).
@@ -83,14 +103,15 @@ func _interact() -> void:
 	var target := _target()
 	if target == null:
 		return
-	if GameState.held_by(PLAYER_ID) == -1:
-		if target.has_meta("object_id"):
-			GameState.try_pick(PLAYER_ID, target.get_meta("object_id"))
+	var stack := GameState.held_items(PLAYER_ID)
+	if target.has_meta("object_id"):
+		GameState.try_pick(PLAYER_ID, target.get_meta("object_id"))
+	elif stack.is_empty():
+		return
 	elif target.is_in_group("shelf"):
 		GameState.try_store(PLAYER_ID, target.category, hand.global_transform)
 	elif target.is_in_group("floor"):
-		var id := GameState.held_by(PLAYER_ID)
-		var height: float = Rules.HALF_HEIGHTS[GameState.objects[id].category]
+		var height: float = Rules.HALF_HEIGHTS[GameState.objects[stack.back()].category]
 		var spot := ray.get_collision_point() + Vector3.UP * height
 		GameState.drop(PLAYER_ID, Transform3D(Basis(Vector3.UP, randf() * TAU), spot))
 
@@ -98,9 +119,9 @@ func _interact() -> void:
 func _on_held_changed(player_id: int) -> void:
 	if player_id != PLAYER_ID:
 		return
-	var id := GameState.held_by(PLAYER_ID)
-	hand.visible = id != -1
-	if id != -1:
-		var obj := GameState.objects[id]
+	var stack := GameState.held_items(PLAYER_ID)
+	hand.visible = not stack.is_empty()
+	if not stack.is_empty():
+		var obj := GameState.objects[stack.back()]
 		hand.mesh = Shapes.mesh(obj.category)
 		hand.material_override = Shapes.material(Rules.color_of(obj))
