@@ -39,6 +39,8 @@ var _washer_time := 0.0
 var _washer_capacity := 0
 var _arm_interval := 0.0
 var _bin_capacity := 0
+var _arm_reach := 0.0
+var _pile_clearance := 0.0
 var _helper_spawn := Vector3.ZERO
 var _skip_seconds := 0.0
 var _dirty_warning_left := 0.0
@@ -58,6 +60,8 @@ func _ready() -> void:
 	_washer_capacity = cfg.get_value("machines", "washer_capacity")
 	_arm_interval = cfg.get_value("machines", "arm_interval")
 	_bin_capacity = cfg.get_value("machines", "bin_capacity")
+	_arm_reach = cfg.get_value("machines", "arm_reach")
+	_pile_clearance = cfg.get_value("machines", "pile_clearance")
 	_helper_spawn = cfg.get_value("helpers", "spawn")
 	_skip_seconds = cfg.get_value("helpers", "skip_seconds")
 
@@ -90,7 +94,7 @@ func is_cell_free(cell: Vector2i) -> bool:
 		return false
 	if _blocked.any(func(rect: Rect2) -> bool: return rect.has_point(center)):
 		return false
-	if _distance_to_pile(cell) < _pile_radius + 0.5:
+	if _distance_to_pile(cell) < _pile_radius + _pile_clearance:
 		return false
 	return not machines.has(cell)
 
@@ -103,7 +107,7 @@ func can_place(type: String, cell: Vector2i) -> String:
 		return "Já existe uma máquina aqui."
 	if not is_cell_free(cell):
 		return "Não dá para colocar aqui."
-	if type == "arm" and _distance_to_pile(cell) > _pile_radius + 1.5:
+	if type == "arm" and _distance_to_pile(cell) > _pile_radius + _arm_reach:
 		return "O braço precisa ficar encostado na pilha."
 	return ""
 
