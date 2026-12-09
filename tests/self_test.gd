@@ -37,6 +37,8 @@ func _init() -> void:
 	test_save()
 	test_save_all_places()
 	test_save_file()
+	test_save_rejects()
+	test_save_async()
 	print("%d falha(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -746,4 +748,77 @@ func test_save_file() -> void:
 	f2.free()
 	gs2.free()
 	sg.free()
+	_cleanup_factory(gs, f)
+
+
+func _good_save(sg, gs, f) -> Dictionary:
+	return JSON.to_native(JSON.parse_string(JSON.stringify(JSON.from_native(sg.to_dict(gs, f)))))
+
+
+func test_save_rejects() -> void:
+	print("Saves ruins são recusados sem mudar nada")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	_save_scenario(gs, f)
+	var sg = _save_game_for(gs, f)
+	var pair := _fresh_pair()
+	var gs2 = pair[0]
+	var f2 = pair[1]
+	gs2.coins = 7
+	var before: Dictionary = sg.to_dict(gs2, f2)
+	var bin_cell := Vector2i(0, 12)
+	var cases := {
+		"item de auxiliar fora do intervalo": func(d): d.helpers[1].item = 99999; d.coins = 1,
+		"item de auxiliar que não é int": func(d): d.helpers[1].item = "3"; d.coins = 1,
+		"item de auxiliar float": func(d): d.helpers[1].item = 3.5,
+		"fase de auxiliar desconhecida": func(d): d.helpers[1].phase = "voando",
+		"prateleira com objeto inexistente": func(d): d.shelves[0].append(99999); d.coins = 1,
+		"tipo de máquina desconhecido": func(d): d.machines[bin_cell].type = "teleporte",
+		"direção de máquina inválida": func(d): d.machines[bin_cell].dir = 7,
+		"item de máquina com id inexistente": func(d): d.machines[bin_cell].items[0].id = 99999,
+		"objeto com clean de tipo errado": func(d): d.objects[3].clean = "sim"; d.coins = 1,
+		"objeto com where inválido": func(d): d.objects[3].where = 42,
+		"objeto com categoria inválida": func(d): d.objects[3].category = 9,
+		"seções fora do limite": func(d): d.sections[0] = 0,
+		"zona desconhecida": func(d): d.zones_unlocked.append("lua"),
+		"sem moedas": func(d): d.erase("coins"),
+		"moedas de tipo errado": func(d): d.coins = "muitas",
+		"próximo id inválido": func(d): d.next_helper_id = 0,
+	}
+	for label: String in cases:
+		var data := _good_save(sg, gs, f)
+		cases[label].call(data)
+		var refused: bool = not sg.apply(gs2, f2, data)
+		check(refused and sg.to_dict(gs2, f2) == before, label + ": recusa e não muda nada")
+	check(sg.apply(gs2, f2, _good_save(sg, gs, f)), "o save bom continua sendo aceito")
+	sg.free()
+	f2.free()
+	gs2.free()
+	_cleanup_factory(gs, f)
+
+
+func test_save_async() -> void:
+	print("Salvar em segundo plano")
+	var gs = GameStateScript.new()
+	var f = _factory_for(gs)
+	_save_scenario(gs, f)
+	var sg = _save_game_for(gs, f)
+	var path: String = sg.save_path
+	check(sg.save_async(), "começa um salvamento")
+	var second: bool = sg.save_async()
+	sg._wait_thread()
+	check(FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".tmp"), "arquivo gravado, sem sobra do .tmp")
+	check(sg.save_async(), "depois de terminar, outro pode começar")
+	gs.coins += 5
+	sg._wait_thread()
+	var pair := _fresh_pair()
+	var sg2 = _save_game_for(pair[0], pair[1])
+	sg2.load_or_new()
+	check(pair[0].coins + 5 == gs.coins and pair[1].machines.keys() == f.machines.keys(), "o arquivo é válido e é o estado do instante do pedido (%s)" % ("segundo pedido ignorado" if not second else "segundo pedido aceito"))
+	check(not second or sg.save_now(), "salvar de forma síncrona logo depois funciona")
+	sg.free()
+	sg2.free()
+	pair[1].free()
+	pair[0].free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	_cleanup_factory(gs, f)

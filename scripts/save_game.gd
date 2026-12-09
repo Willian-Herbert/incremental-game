@@ -10,8 +10,12 @@ const SAVE_VERSION := 1
 const INVALID_MESSAGE := "Save inválido: começando um jogo novo."
 const KEYS := ["version", "objects", "shelves", "sections", "held", "coins", "pile_count", "purchases", "zones_unlocked", "play_time", "machines", "helpers", "next_helper_id"]
 const OBJECT_KEYS := ["category", "rare", "clean", "where", "transform", "slot"]
-const HELPER_KEYS := ["pos", "paid"]
+const HELPER_KEYS := ["pos", "paid", "phase", "item"]
+const HELPER_PHASES := ["idle", "to_bin", "to_shelf"]
 const MACHINE_KEYS := ["type", "dir", "filter", "paid", "items", "timer"]
+const SAVE_FAILED_MESSAGE := "Não foi possível salvar."
+## Depois de uma falha, tenta de novo em vez de a cada quadro.
+const RETRY_SECONDS := 5.0
 
 var save_path := "user://save.json"
 var enabled := true
@@ -20,6 +24,8 @@ var factory: Node
 
 var _autosave_seconds := 30.0
 var _since_save := 0.0
+var _overridden := false
+var _thread: Thread
 
 
 func _ready() -> void:
@@ -30,6 +36,7 @@ func _ready() -> void:
 	var override := OS.get_environment("OFICINA_SAVE")
 	if override != "":
 		save_path = override
+		_overridden = true
 	enabled = DisplayServer.get_name() != "headless"
 	_autosave_seconds = gs.config.get_value("save", "autosave_seconds")
 	load_or_new()
@@ -38,14 +45,20 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not enabled:
 		return
+	if _thread != null and not _thread.is_alive():
+		_finish_thread()
 	_since_save += delta
 	if _since_save >= _autosave_seconds:
-		save_now()
+		save_async()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and enabled:
 		save_now()
+
+
+func _exit_tree() -> void:
+	_wait_thread()
 
 
 func to_dict(state: Node, fac: Node) -> Dictionary:
@@ -66,12 +79,25 @@ func to_dict(state: Node, fac: Node) -> Dictionary:
 	}
 
 
-## Confere o formato inteiro antes de mexer em qualquer coisa: um save ruim não pode deixar o jogo pela metade.
+func _is_int(value) -> bool:
+	return value is int
+
+
+func _is_number(value) -> bool:
+	return value is int or value is float
+
+
+func _is_id(value, count: int) -> bool:
+	return value is int and value >= 0 and value < count
+
+
+## Confere tudo que apply e o resto do jogo vão ler, antes de mexer em qualquer coisa:
+## um save ruim não pode deixar o jogo pela metade nem gerar erro de script.
 func _is_valid(data: Dictionary) -> bool:
 	for key: String in KEYS:
 		if not data.has(key):
 			return false
-	if not data.version is int and not data.version is float or data.version != SAVE_VERSION:
+	if not _is_number(data.version) or data.version != SAVE_VERSION:
 		return false
 	if not (data.objects is Array and data.shelves is Array and data.sections is Array and data.held is Dictionary and data.purchases is Dictionary and data.zones_unlocked is Array and data.machines is Dictionary and data.helpers is Dictionary):
 		return false
@@ -80,31 +106,56 @@ func _is_valid(data: Dictionary) -> bool:
 	for key: String in ["coins", "pile_count", "next_helper_id"]:
 		if not data[key] is int:
 			return false
-	if not data.play_time is float and not data.play_time is int:
+	if data.next_helper_id < 1 or not _is_number(data.play_time):
 		return false
 	var count: int = data.objects.size()
 	for obj in data.objects:
-		if not obj is Dictionary or not _has_keys(obj, OBJECT_KEYS) or not obj.transform is Transform3D or not obj.where is int or obj.where < 0 or obj.where > 5 or not obj.category is int or obj.category < 0 or obj.category > 4:
+		if not obj is Dictionary or not _has_keys(obj, OBJECT_KEYS):
+			return false
+		if not (_is_int(obj.category) and obj.category >= 0 and obj.category <= 4 and obj.rare is bool and obj.clean is bool and obj.transform is Transform3D and _is_int(obj.slot)):
+			return false
+		if not _is_int(obj.where) or obj.where < 0 or obj.where >= gs.Where.size():
 			return false
 	for list in data.shelves:
 		if not list is Array:
 			return false
 		for id in list:
-			if not id is int or id < 0 or id >= count:
+			if not _is_id(id, count):
+				return false
+	var max_sections: int = gs.config.get_value("shelf", "max_sections")
+	for n in data.sections:
+		if not _is_int(n) or n < 1 or n > max_sections:
+			return false
+	for item in data.purchases:
+		if not item is String or not _is_int(data.purchases[item]):
+			return false
+	for zone in data.zones_unlocked:
+		if not zone is String or not gs.config.has_section_key("zones", zone):
+			return false
+	for player_id in data.held:
+		if not _is_int(player_id) or not data.held[player_id] is Array:
+			return false
+		for id in data.held[player_id]:
+			if not _is_id(id, count):
 				return false
 	for cell in data.machines:
 		var machine = data.machines[cell]
-		if not cell is Vector2i or not machine is Dictionary or not _has_keys(machine, MACHINE_KEYS) or not factory.MACHINE_TYPES.has(machine.type) or not machine.items is Array:
+		if not cell is Vector2i or not machine is Dictionary or not _has_keys(machine, MACHINE_KEYS):
+			return false
+		if not (machine.type is String and factory.MACHINE_TYPES.has(machine.type) and _is_int(machine.dir) and machine.dir >= 0 and machine.dir <= 3):
+			return false
+		if not (_is_int(machine.filter) and machine.filter >= 0 and machine.filter < factory.FILTER_COUNT and _is_int(machine.paid) and _is_number(machine.timer) and machine.items is Array):
 			return false
 		for item in machine.items:
-			if not item is Dictionary or not item.has("id") or not item.id is int or item.id < 0 or item.id >= count:
+			if not item is Dictionary or not item.has("t") or not _is_number(item.t) or not item.has("id") or not _is_id(item.id, count):
 				return false
 	for helper_id in data.helpers:
 		var helper = data.helpers[helper_id]
-		if not helper_id is int or not helper is Dictionary or not _has_keys(helper, HELPER_KEYS) or not helper.pos is Vector3:
+		if not _is_int(helper_id) or not helper is Dictionary or not _has_keys(helper, HELPER_KEYS):
 			return false
-	for id in data.held:
-		if not id is int or not data.held[id] is Array:
+		if not (helper.pos is Vector3 and _is_int(helper.paid) and helper.phase is String and HELPER_PHASES.has(helper.phase)):
+			return false
+		if not _is_int(helper.item) or helper.item < -1 or helper.item >= count or (helper.has("bin") and not helper.bin is Vector2i):
 			return false
 	return true
 
@@ -137,7 +188,7 @@ func apply(state: Node, fac: Node, data: Dictionary) -> bool:
 			item.erase("reserved_by")
 	var carried := {}  # id do objeto -> onde o auxiliar estava
 	for helper: Dictionary in fac.helpers.values():
-		if helper.get("item", -1) >= 0 and state.objects[helper.item].where == state.Where.HELPER:
+		if helper.item >= 0 and state.objects[helper.item].where == state.Where.HELPER:
 			carried[helper.item] = helper.pos
 		helper.phase = "idle"
 		helper.item = -1
@@ -164,18 +215,56 @@ func apply(state: Node, fac: Node, data: Dictionary) -> bool:
 	return true
 
 
-func save_now() -> void:
-	var text := JSON.stringify(JSON.from_native(to_dict(gs, factory)))
-	var temp := save_path + ".tmp"
+## Cópia independente do estado (nenhuma referência compartilhada); depois dela o resto pode rodar em outra thread.
+func save_async() -> bool:
+	if _thread != null:
+		if _thread.is_alive():
+			return false
+		_finish_thread()
+	var snapshot := to_dict(gs, factory)
+	_thread = Thread.new()
+	_thread.start(_write.bind(snapshot, save_path))
+	return true
+
+
+## Fecha o jogo ou apaga o save com tudo gravado antes: espera o salvamento em andamento.
+func save_now() -> bool:
+	_wait_thread()
+	return _report(_write(to_dict(gs, factory), save_path))
+
+
+func _wait_thread() -> void:
+	if _thread != null:
+		_finish_thread()
+
+
+func _finish_thread() -> void:
+	_report(_thread.wait_to_finish())
+	_thread = null
+
+
+func _report(ok: bool) -> bool:
+	if ok:
+		_since_save = 0.0
+	else:
+		_since_save = maxf(_autosave_seconds - RETRY_SECONDS, 0.0)
+		gs.message.emit(SAVE_FAILED_MESSAGE)
+	return ok
+
+
+## Roda também fora da thread principal: só usa o dicionário recebido.
+func _write(data: Dictionary, path: String) -> bool:
+	var text := JSON.stringify(JSON.from_native(data))
+	var temp := path + ".tmp"
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
-		push_warning("Não consegui salvar em %s" % save_path)
-		return
-	file.store_string(text)
+		return false
+	var stored := file.store_string(text)
 	file.close()
+	if not stored:
+		return false
 	# Gravar num arquivo ao lado e renomear evita deixar um save pela metade se o jogo fechar no meio.
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(temp), ProjectSettings.globalize_path(save_path))
-	_since_save = 0.0
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(temp), ProjectSettings.globalize_path(path)) == OK
 
 
 func load_or_new() -> void:
@@ -191,7 +280,9 @@ func load_or_new() -> void:
 
 
 func new_game() -> void:
-	if FileAccess.file_exists(save_path):
+	_wait_thread()
+	# Sem janela e sem caminho próprio o arquivo é o save real de quem joga: não mexe.
+	if (enabled or _overridden) and FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	gs.reset()
 	factory.reset()
