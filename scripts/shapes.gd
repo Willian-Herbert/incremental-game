@@ -104,6 +104,20 @@ static func _cylinder_shape(radius: float, height: float) -> CylinderShape3D:
 	return c
 
 
+static var _glass := {}
+
+
+## Caixa translúcida para ver os objetos dentro da máquina.
+static func glass_material(color: Color) -> StandardMaterial3D:
+	if not _glass.has(color):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(color, 0.45)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.roughness = 0.8
+		_glass[color] = m
+	return _glass[color]
+
+
 static var _ghosts := {}
 
 

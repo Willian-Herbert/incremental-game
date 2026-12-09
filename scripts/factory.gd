@@ -13,6 +13,8 @@ const FILTER_COUNT := 5
 ## Origem fictícia para "o jogador pôs o objeto", que não tem célula de onde vem.
 const PLAYER_SOURCE := Vector2i(1 << 30, 1 << 30)
 const ITEM_HEIGHT := 0.5
+## Esteira de 0,15 m mais a meia altura do maior objeto (0,17 m).
+const BELT_ITEM_HEIGHT := 0.32
 
 signal machine_added(cell: Vector2i)
 signal machine_removed(cell: Vector2i)
@@ -246,7 +248,8 @@ func _step_arm(cell: Vector2i, machine: Dictionary, delta: float) -> void:
 ## Posição no mundo de um objeto dentro da máquina, para a vista.
 func item_position(cell: Vector2i, item: Dictionary) -> Vector3:
 	var machine: Dictionary = machines[cell]
-	var center := Rules.cell_center(cell, _cell_size) + Vector3.UP * ITEM_HEIGHT
+	var height := BELT_ITEM_HEIGHT if machine.type == "conveyor" else ITEM_HEIGHT
+	var center := Rules.cell_center(cell, _cell_size) + Vector3.UP * height
 	if machine.type != "conveyor" and machine.type != "sorter":
 		return center
 	var dir := Vector2(Rules.DIRS[machine.dir])

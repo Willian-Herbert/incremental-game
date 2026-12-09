@@ -7,8 +7,8 @@ extends Node3D
 const Rules = preload("res://scripts/rules.gd")
 const Shapes = preload("res://scripts/shapes.gd")
 
-## Por categoria, não no total; passou disso, o excedente simplesmente não é desenhado.
-const ITEM_CAPACITY := 1500
+## Por categoria; 5000 é a pilha inicial inteira, que nunca cabe mais que isso numa categoria.
+const ITEM_CAPACITY := 5000
 const CONVEYOR_LAYER := 8  # camada 4 "machines": a esteira baixa não atrapalha o jogador
 const SOLID_LAYER := 1
 
@@ -117,7 +117,7 @@ static func make_visual(type: String) -> Node3D:
 	visual.name = "Visual"
 	var body := MeshInstance3D.new()
 	body.mesh = _box(look.size)
-	body.material_override = Shapes.material(look.color)
+	body.material_override = Shapes.glass_material(look.color) if type == "washer" or type == "bin" else Shapes.material(look.color)
 	body.position.y = look.size.y / 2.0
 	visual.add_child(body)
 	var arrow := MeshInstance3D.new()
