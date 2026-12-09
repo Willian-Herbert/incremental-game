@@ -159,7 +159,7 @@ func _confirm_placing() -> void:
 	var type := placing
 	if Factory.try_place_machine(PLAYER_ID, type, placing_cell, placing_dir):
 		# A célula acabou de ficar ocupada; sem isso o aviso de "ocupada" apareceria logo após colocar.
-		_last_problem = "Já existe uma máquina aqui."
+		_last_problem = Factory.can_place(type, placing_cell)
 		if GameState.coins < GameState.price(type):
 			stop_placing()
 			GameState.message.emit("Moedas insuficientes para outra.")
@@ -169,13 +169,15 @@ func _confirm_placing() -> void:
 
 func _update_ghost() -> void:
 	var hit := ray.get_collider() if ray.is_colliding() else null
+	_has_cell = true
 	if hit != null and hit.is_in_group("floor"):
 		placing_cell = Rules.cell_of(ray.get_collision_point(), GameState.config.get_value("grid", "cell_size"))
-		_has_cell = true
 	elif hit != null and hit.is_in_group("machine"):
 		placing_cell = hit.get_meta("cell")
-		_has_cell = true
-	if not _has_cell:
+	else:
+		_has_cell = false
+		_last_problem = ""
+		_ghost.visible = false
 		return
 	var problem := Factory.can_place(placing, placing_cell)
 	var ok := problem == ""
