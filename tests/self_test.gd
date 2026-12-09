@@ -1,0 +1,105 @@
+extends SceneTree
+## Autoteste da lógica que não depende de tela. Rode na pasta do projeto:
+##   godot --headless --path . --script tests/self_test.gd
+## Sai com código 0 se tudo passar, 1 se algo falhar.
+
+const Rules = preload("res://scripts/rules.gd")
+const GameStateScript = preload("res://scripts/game_state.gd")
+
+var failures := 0
+
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		print("  ok    ", what)
+	else:
+		failures += 1
+		printerr("  FALHA ", what)
+
+
+func _init() -> void:
+	test_shelf_rules()
+	test_coins()
+	test_rare_roll()
+	test_game_state()
+	print("%d falha(s)" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func test_shelf_rules() -> void:
+	print("Regras da prateleira")
+	var dirty_cube := {category = 0, rare = false, clean = false}
+	var clean_cube := {category = 0, rare = false, clean = true}
+	check(Rules.store_problem(0, 0, 100, dirty_cube) != "", "recusa objeto sujo")
+	check(Rules.store_problem(1, 0, 100, clean_cube) != "", "recusa categoria errada")
+	check(Rules.store_problem(0, 0, 100, clean_cube) == "", "aceita limpo da categoria certa")
+	check(Rules.store_problem(0, 99, 100, clean_cube) == "", "aceita na última vaga")
+	check(Rules.store_problem(0, 100, 100, clean_cube) != "", "recusa prateleira cheia")
+
+
+func test_coins() -> void:
+	print("Moedas")
+	check(Rules.coin_value(false, 1, 50) == 1, "comum vale 1")
+	check(Rules.coin_value(true, 1, 50) == 50, "raro vale 50")
+
+
+func test_rare_roll() -> void:
+	print("Sorteio de raros")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var rares := 0
+	for i in 200000:
+		if Rules.roll_rare(rng, 0.005):
+			rares += 1
+	check(rares > 800 and rares < 1200, "~1 em 200 (deu %d em 200000, esperado ~1000)" % rares)
+	var never := true
+	var always := true
+	for i in 1000:
+		never = never and not Rules.roll_rare(rng, 0.0)
+		always = always and Rules.roll_rare(rng, 1.0)
+	check(never, "chance 0 nunca sorteia")
+	check(always, "chance 1 sempre sorteia")
+	var a := RandomNumberGenerator.new()
+	var b := RandomNumberGenerator.new()
+	a.seed = 42
+	b.seed = 42
+	var same := true
+	for i in 1000:
+		same = same and Rules.roll_rare(a, 0.3) == Rules.roll_rare(b, 0.3)
+	check(same, "mesma semente, mesmo sorteio")
+	check(Rules.color_of({category = 0, rare = true, clean = false}) == Rules.DIRTY_COLOR, "raro sujo fica cinza")
+	check(Rules.color_of({category = 0, rare = true, clean = true}) == Rules.RARE_COLOR, "raro limpo fica dourado")
+
+
+func test_game_state() -> void:
+	print("Estado central: pegar, limpar, guardar")
+	var gs = GameStateScript.new()
+	var messages := []
+	gs.message.connect(func(text): messages.append(text))
+	gs._ready()
+	var count: int = gs.config.get_value("pile", "count")
+	check(gs.objects.size() == count and gs.pile_count == count, "gera %d objetos na pilha" % count)
+
+	var id := 0
+	var cat: int = gs.objects[id].category
+	gs.try_pick(1, id)
+	check(gs.held_by(1) == id and gs.pile_count == count - 1, "pegar tira da pilha e põe na mão")
+	gs.try_pick(1, 1)
+	check(gs.held_by(1) == id, "mão ocupada não pega outro")
+
+	gs.try_store(1, cat, Transform3D())
+	check(gs.held_by(1) == id and gs.coins == 0 and messages.size() == 1, "sujo não entra na prateleira e avisa")
+	gs.restore(1)
+	check(gs.objects[id].clean, "bancada restaura")
+	gs.try_store(1, (cat + 1) % 5, Transform3D())
+	check(gs.held_by(1) == id and messages.size() >= 2, "categoria errada não entra e avisa")
+	gs.try_store(1, cat, Transform3D())
+	var expected := Rules.coin_value(gs.objects[id].rare, gs.config.get_value("economy", "coins_common"), gs.config.get_value("economy", "coins_rare"))
+	check(gs.held_by(1) == -1 and gs.shelves[cat] == [id] and gs.coins == expected, "guarda na vaga 0 e paga %d" % expected)
+
+	gs.try_pick(1, 1)
+	gs.drop(1, Transform3D())
+	check(gs.held_by(1) == -1 and gs.objects[1].where == gs.Where.FLOOR, "soltar põe no chão")
+	gs.try_pick(2, 1)
+	check(gs.held_by(2) == 1 and gs.pile_count == count - 2, "outro jogador pega do chão sem mexer na pilha")
+	gs.free()

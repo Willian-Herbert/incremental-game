@@ -1,0 +1,41 @@
+## Regras puras do jogo: não dependem de cena nem de tela, então dá para testar
+## com tests/self_test.gd. Use com: const Rules = preload("res://scripts/rules.gd")
+
+const CATEGORY_NAMES := ["cubo", "esfera", "cilindro", "cone", "toro"]
+const CATEGORY_COLORS := [
+	Color(0.85, 0.2, 0.2),   # vermelho
+	Color(0.2, 0.4, 0.9),    # azul
+	Color(0.2, 0.7, 0.3),    # verde
+	Color(0.95, 0.8, 0.15),  # amarelo
+	Color(0.6, 0.25, 0.8),   # roxo
+]
+const DIRTY_COLOR := Color(0.42, 0.41, 0.4)
+const RARE_COLOR := Color(1.0, 0.75, 0.1)
+# Meia altura de cada forma (m), para apoiar o objeto em cima de uma superfície.
+const HALF_HEIGHTS := [0.15, 0.17, 0.16, 0.17, 0.05]
+
+
+## Devolve "" se a prateleira aceita o objeto, ou o aviso para mostrar na tela.
+static func store_problem(shelf_category: int, used_slots: int, total_slots: int, obj: Dictionary) -> String:
+	if not obj.clean:
+		return "Limpe o objeto na bancada antes de guardar."
+	if obj.category != shelf_category:
+		return "Prateleira errada: isto é um %s." % CATEGORY_NAMES[obj.category]
+	if used_slots >= total_slots:
+		return "Esta prateleira está cheia."
+	return ""
+
+
+static func coin_value(rare: bool, common_coins: int, rare_coins: int) -> int:
+	return rare_coins if rare else common_coins
+
+
+static func roll_rare(rng: RandomNumberGenerator, chance: float) -> bool:
+	return rng.randf() < chance
+
+
+## Raro só se revela depois de limpo.
+static func color_of(obj: Dictionary) -> Color:
+	if not obj.clean:
+		return DIRTY_COLOR
+	return RARE_COLOR if obj.rare else CATEGORY_COLORS[obj.category]
