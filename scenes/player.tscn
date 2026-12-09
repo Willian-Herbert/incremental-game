@@ -18,7 +18,7 @@ shape = SubResource("capsule")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
 
 [node name="Ray" type="RayCast3D" parent="Camera"]
-collision_mask = 3
+collision_mask = 11
 target_position = Vector3(0, 0, -4)
 
 [node name="Hand" type="MeshInstance3D" parent="Camera"]

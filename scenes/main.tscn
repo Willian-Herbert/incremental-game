@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/shelf.gd" id="4_shelf"]
 [ext_resource type="Script" path="res://scripts/zones.gd" id="5_zones"]
 [ext_resource type="PackedScene" path="res://scenes/shop.tscn" id="6_shop"]
+[ext_resource type="Script" path="res://scripts/factory_view.gd" id="7_view"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 
@@ -116,6 +117,9 @@ script = ExtResource("2_pile")
 
 [node name="Zones" type="Node3D" parent="."]
 script = ExtResource("5_zones")
+
+[node name="FactoryView" type="Node3D" parent="."]
+script = ExtResource("7_view")
 
 [node name="HUD" parent="." node_paths=PackedStringArray("player") instance=ExtResource("3_hud")]
 player = NodePath("../Player")

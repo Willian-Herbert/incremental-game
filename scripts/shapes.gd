@@ -102,3 +102,17 @@ static func _cylinder_shape(radius: float, height: float) -> CylinderShape3D:
 	c.radius = radius
 	c.height = height
 	return c
+
+
+static var _ghosts := {}
+
+
+## Cópia translúcida para a colocação: verde se cabe, vermelha se não.
+static func ghost_material(ok: bool) -> StandardMaterial3D:
+	if not _ghosts.has(ok):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.2, 0.9, 0.3, 0.4) if ok else Color(0.95, 0.2, 0.2, 0.4)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_ghosts[ok] = m
+	return _ghosts[ok]

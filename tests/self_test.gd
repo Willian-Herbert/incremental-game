@@ -284,6 +284,11 @@ func test_factory() -> void:
 	var f = _factory_for(gs)
 	check(Rules.sorter_output(0, 3, 3) == 1 and Rules.sorter_output(0, 3, 2) == 0, "classificador: filtro sai pela direita")
 	check(Rules.cell_of(Vector3(2.4, 0, -0.2), 1.0) == Vector2i(2, -1), "célula de uma posição")
+	var yaw_ok := true
+	for d in 4:
+		var pointed := Basis(Vector3.UP, Rules.dir_yaw(d)) * Vector3.FORWARD
+		yaw_ok = yaw_ok and Vector2(pointed.x, pointed.z).is_equal_approx(Vector2(Rules.DIRS[d]))
+	check(yaw_ok, "dir_yaw gira a seta para a direção da máquina")
 	check(f.can_place("arm", Vector2i(-10, -10)) != "", "braço longe da pilha: recusa")
 	check(f.can_place("conveyor", Vector2i(-10, 0)) != "", "célula de corredor reservada: recusa")
 	var coins_start: int = gs.coins

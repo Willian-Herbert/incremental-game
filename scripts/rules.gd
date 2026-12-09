@@ -125,3 +125,8 @@ static func cell_center(cell: Vector2i, cell_size: float) -> Vector3:
 ## A categoria do filtro sai pela direita da máquina; as outras seguem em frente.
 static func sorter_output(dir: int, filter: int, category: int) -> int:
 	return (dir + 1) % 4 if category == filter else dir
+
+
+## Giro em Y que leva uma seta apontando para −Z até a direção `dir` da grade.
+static func dir_yaw(dir: int) -> float:
+	return -dir * PI / 2.0
