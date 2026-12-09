@@ -2,6 +2,12 @@
 
 Registro do que foi feito, por data, com as decisões tomadas. O mais recente fica no topo.
 
+## 2026-12-09: menos chamadas de desenho nos corredores (branch `perf-corredores`)
+
+**Feito:** as tábuas de cada seção de prateleira (21) e a lateral viraram uma `ArrayMesh` com 2 superfícies num só `MeshInstance3D` (`SurfaceTool.append_from`); colisão e material por seção (brilho do bônus) ficam como estavam. Medido na cena de 5 corredores × 2 seções cheias, pilha de 5.000 e linha completa: 941 para 1.171 FPS e 1.049 para 250 chamadas de desenho; triângulos iguais (2,39 milhões). Imagem antes e depois idêntica.
+
+**Decisões:** as sombras do sol são o maior custo restante (sem elas: 1.560 FPS, 0,49 milhão de triângulos), mas mexer nelas (2 cascatas e 50 m) ou desligar a sombra dos objetos guardados muda o visual, então ficou como item do ROADMAP para decidir. Medição com script descartável fora do repositório. Commit: "Merge each shelf section's planks into one mesh".
+
 ## 2026-12-09: polimento da semana 2 (branch `polish-semana-2`)
 
 **Feito:** alcance do braço e folga da pilha em `[machines]` (`arm_reach`, `pile_clearance`); fantasma da colocação some sem alvo e a mensagem de "ocupada" vem de `Factory.can_place`, só quando muda; botão "Posicionar" nas máquinas da loja; objetos a 0,32 m sobre a esteira, lavadora e caixa translúcidas, capacidade de 5.000 por categoria (a pilha inteira); auxiliares nascem em (-12,5, 0, 15) ao lado do terminal, com a reserva de célula movida junto; aviso de falha de salvamento uma vez por sequência e retorno do `rename` do save recusado conferido; brilho e som do bônus de seção só quando o objeto encaixa.

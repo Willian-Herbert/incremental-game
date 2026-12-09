@@ -15,7 +15,9 @@ O estado atual está em [PROGRESS.md](PROGRESS.md).
 ## Antes da semana 2
 
 - [ ] Teste manual no editor: movimento, sensibilidade do mouse, animação de encaixe, volume do som
+- [x] Cortar chamadas de desenho dos corredores (tábuas fundidas em 1 malha por seção): 1.049 para 250
 - [ ] Medir FPS num PC comum ou com placa integrada
+- [ ] Sombras do sol custam ~1,9 milhão de triângulos: decidir se vale 2 cascatas e 50 m de alcance (ver PROGRESS)
 - [ ] Decidir o que acontece com objeto na prateleira errada: aviso (atual) ou volta para a pilha (design)
 - [x] Decidir a capacidade das prateleiras: seções de 200 vagas, até 6 por corredor (semana 2)
 

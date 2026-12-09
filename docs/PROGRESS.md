@@ -59,11 +59,14 @@ Cena de teste: pilha de 5.000 objetos à vista, os 5 corredores com 2 seções c
 
 | Cenário | FPS | Chamadas de desenho | Triângulos |
 |---|---|---|---|
-| Linha com 3 auxiliares | ~966 | ~892 | ~2,52 milhões |
-| Linha sem auxiliares | ~993 | ~885 | ~2,45 milhões |
+| Linha com 3 auxiliares (antes da otimização, re-medido) | ~941 | 1.049 | 2,39 milhões |
+| Linha com 3 auxiliares (tábuas de cada seção fundidas em 1 malha) | ~1.171 | 250 | 2,39 milhões |
+| Linha com 3 auxiliares, sem sombras do sol (diagnóstico) | ~1.560 | 282 | 0,49 milhão |
 | Semana 1 (só a pilha) | ~1.450 | 223 | 1,47 milhão |
 
-Leitura: bem acima de 60 FPS, mas 33% abaixo da semana 1. O principal suspeito da queda são os corredores (cada seção é feita de 21 tábuas, um `MeshInstance3D` cada) somados às sombras do sol, que desenham tudo de novo; não foi isolado com um teste a mais. Os 3 auxiliares custam ~3% de FPS. As observações de 102 a 144 FPS feitas durante a tarefa 4 provavelmente estavam limitadas pelo vsync do monitor (144 Hz), não pela cena. Um PC comum ou com placa integrada continua **não medido**.
+Otimização de `perf-corredores`: cada seção virou 1 `MeshInstance3D` com 2 superfícies (lateral e tábuas, com o mesmo material por seção, então o brilho do bônus segue igual) em vez de 22 nós; as colisões não mudaram. Na imagem, antes e depois são idênticos. Os triângulos não mudam (a geometria é a mesma). Não testado e deixado como está porque muda o visual: o sol com 2 cascatas e alcance de 50 m dá ~1.330 FPS e 1,36 milhão de triângulos, mas as sombras dentro das prateleiras ficam diferentes; desligar a sombra dos objetos guardados dá só +5%.
+
+Leitura: bem acima de 60 FPS. A queda em relação à semana 1 vinha de 21 tábuas por seção em nós separados (chamadas de desenho, refeitas em cada cascata de sombra) e das sombras do sol, que desenham a pilha e as prateleiras de novo. Os 3 auxiliares custam ~3% de FPS. As observações de 102 a 144 FPS feitas durante a tarefa 4 provavelmente estavam limitadas pelo vsync do monitor (144 Hz), não pela cena. Um PC comum ou com placa integrada continua **não medido**.
 
 ## Problemas conhecidos
 
