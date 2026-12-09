@@ -22,6 +22,7 @@ func _init() -> void:
 	test_coins()
 	test_rare_roll()
 	test_game_state()
+	test_economy_rules()
 	print("%d falha(s)" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -69,6 +70,17 @@ func test_rare_roll() -> void:
 	check(same, "mesma semente, mesmo sorteio")
 	check(Rules.color_of({category = 0, rare = true, clean = false}) == Rules.DIRTY_COLOR, "raro sujo fica cinza")
 	check(Rules.color_of({category = 0, rare = true, clean = true}) == Rules.RARE_COLOR, "raro limpo fica dourado")
+
+
+func test_economy_rules() -> void:
+	print("Economia")
+	check(Rules.cost(10, 1.6, 0) == 10, "custo nível 0 = base")
+	check(Rules.cost(10, 1.6, 2) == 26, "custo nível 2 = 10 × 1,6² arredondado")
+	check(Rules.cost(5, 1.0, 7) == 5, "esteira tem preço fixo")
+	check(Rules.can_buy(2, 3) and not Rules.can_buy(3, 3), "respeita nível máximo")
+	check(Rules.can_buy(99, 0), "0 = sem limite")
+	check(Rules.carry_capacity([1, 3, 5, 10], 0) == 1 and Rules.carry_capacity([1, 3, 5, 10], 3) == 10, "capacidade da mão por nível")
+	check(Rules.ITEM_NAMES.size() == 14, "todo item tem nome")
 
 
 func test_game_state() -> void:

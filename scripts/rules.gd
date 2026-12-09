@@ -34,6 +34,38 @@ static func roll_rare(rng: RandomNumberGenerator, chance: float) -> bool:
 	return rng.randf() < chance
 
 
+const ITEM_NAMES: Dictionary = {
+	"carry": "Carregar mais",
+	"clean_speed": "Limpar mais rápido",
+	"highlight": "Destacar prateleira",
+	"magnet": "Ímã",
+	"walk_speed": "Andar mais rápido",
+	"washer": "Lavadora",
+	"conveyor": "Esteira",
+	"sorter": "Classificador",
+	"arm": "Braço robótico",
+	"bin": "Caixa de coleta",
+	"helper": "Auxiliar",
+	"section": "Seção de prateleira",
+	"zone_deposito": "Zona: Depósito",
+	"zone_linha": "Zona: Linha de produção",
+}
+
+
+## Preço do próximo nível: base × crescimento^n, arredondado.
+static func cost(base: float, growth: float, n: int) -> int:
+	return roundi(base * pow(growth, n))
+
+
+## max_level 0 significa sem limite.
+static func can_buy(level: int, max_level: int) -> bool:
+	return max_level == 0 or level < max_level
+
+
+static func carry_capacity(levels: Array, level: int) -> int:
+	return int(levels[level])
+
+
 ## Raro só se revela depois de limpo.
 static func color_of(obj: Dictionary) -> Color:
 	if not obj.clean:
