@@ -47,6 +47,7 @@ func _ready() -> void:
 	_add_navigation_blocker()
 	GameState.object_picked.connect(_on_object_picked)
 	GameState.object_dropped.connect(_on_object_dropped)
+	GameState.object_returned.connect(_on_object_returned)
 
 
 ## Os corpos dos objetos não impedem a navegação dos auxiliares (a pilha é um monte, não um
@@ -85,6 +86,11 @@ func _on_object_picked(id: int, from: int) -> void:
 	_bodies.erase(id)
 	if from == GameState.Where.PILE:
 		_multimeshes[GameState.objects[id].category].set_instance_transform(_instance[id], HIDDEN)
+
+
+func _on_object_returned(id: int) -> void:
+	_multimeshes[GameState.objects[id].category].set_instance_transform(_instance[id], GameState.objects[id].transform)
+	_add_body(id)
 
 
 func _on_object_dropped(id: int) -> void:

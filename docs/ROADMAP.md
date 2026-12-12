@@ -17,8 +17,8 @@ O estado atual está em [PROGRESS.md](PROGRESS.md).
 - [ ] Teste manual no editor: movimento, sensibilidade do mouse, animação de encaixe, volume do som
 - [x] Cortar chamadas de desenho dos corredores (tábuas fundidas em 1 malha por seção): 1.049 para 250
 - [ ] Medir FPS num PC comum ou com placa integrada
-- [ ] Sombras do sol custam ~1,9 milhão de triângulos: decidir se vale 2 cascatas e 50 m de alcance (ver PROGRESS)
-- [ ] Decidir o que acontece com objeto na prateleira errada: aviso (atual) ou volta para a pilha (design)
+- [x] Sombras do sol: mantidas como estão (decisão do usuário: qualidade visual vale o custo)
+- [x] Objeto na prateleira errada: volta suja para a pilha, sem moedas (como no design)
 - [x] Decidir a capacidade das prateleiras: seções de 200 vagas, até 6 por corredor (semana 2)
 
 ## Semana 2: da mão à máquina (concluída no código)
@@ -46,7 +46,7 @@ Próximos passos (menores, aceitos na revisão final):
 - [x] Auxiliares nascem perto do terminal, em (-12,5, 0, 15)
 
 
-- [ ] Desempenho: juntar as tábuas dos corredores (21 `MeshInstance3D` por seção) numa malha só; avaliar desligar sombras; medir em PC fraco
+- [ ] Desempenho: juntar as tábuas dos corredores (21 `MeshInstance3D` por seção) numa malha só; medir em PC fraco (sombras ficam ligadas)
 - [ ] Save: cópia de segurança antes de sobrescrever um arquivo inválido, conferir consistência entre lugares e valores `NaN`/negativos, avisar uma vez só se o salvamento falhar (feito), impedir fechar se o save ao fechar falhar
 - [x] Colocação de máquinas: fantasma escondido sem alvo, botão "Posicionar", mensagem de célula ocupada vinda de `Factory.can_place` e só quando muda (centralizar na tela segue em aberto)
 - [x] Objetos nas máquinas: mais baixos sobre a esteira, lavadora e caixa translúcidas, capacidade de 5.000 por categoria

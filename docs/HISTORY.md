@@ -2,6 +2,12 @@
 
 Registro do que foi feito, por data, com as decisões tomadas. O mais recente fica no topo.
 
+## 2026-12-12: prateleira errada devolve à pilha; sombras mantidas
+
+**Feito:** guardar um objeto limpo numa prateleira de outra categoria agora o devolve à pilha (suja, na posição de origem, sem moedas) com aviso, em vez de travar a mão. Novo `GameState.return_to_pile` e sinal `object_returned`, tratado em `pile.gd`. Teste do autoteste atualizado.
+
+**Decisões:** o usuário decidiu manter as sombras do sol como estão. A mão cheia de itens de categorias mistas esvazia os errados de uma vez ao tentar guardar.
+
 ## 2026-12-09: menos chamadas de desenho nos corredores (branch `perf-corredores`)
 
 **Feito:** as tábuas de cada seção de prateleira (21) e a lateral viraram uma `ArrayMesh` com 2 superfícies num só `MeshInstance3D` (`SurfaceTool.append_from`); colisão e material por seção (brilho do bônus) ficam como estavam. Medido na cena de 5 corredores × 2 seções cheias, pilha de 5.000 e linha completa: 941 para 1.171 FPS e 1.049 para 250 chamadas de desenho; triângulos iguais (2,39 milhões). Imagem antes e depois idêntica.

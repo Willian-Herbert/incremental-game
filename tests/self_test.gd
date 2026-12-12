@@ -125,8 +125,11 @@ func test_game_state() -> void:
 	check(gs.held_items(1) == [id] and gs.coins == 0 and messages.size() == 1, "sujo não entra na prateleira e avisa")
 	gs.restore(1)
 	check(gs.objects[id].clean, "bancada restaura")
+	var before_pile: int = gs.pile_count
 	gs.try_store(1, (cat + 1) % 5, Transform3D())
-	check(gs.held_items(1) == [id] and messages.size() >= 2, "categoria errada não entra e avisa")
+	check(gs.held_items(1).is_empty() and gs.pile_count == before_pile + 1 and gs.objects[id].where == gs.Where.PILE and not gs.objects[id].clean and gs.coins == 0 and messages.size() >= 2, "categoria errada volta suja para a pilha e avisa")
+	gs.try_pick(1, id)
+	gs.restore(1)
 	gs.try_store(1, cat, Transform3D())
 	var expected := Rules.coin_value(gs.objects[id].rare, gs.config.get_value("economy", "coins_common"), gs.config.get_value("economy", "coins_rare"))
 	check(gs.held_items(1).is_empty() and gs.shelves[cat] == [id] and gs.coins == expected, "guarda na vaga 0 e paga %d" % expected)
@@ -162,13 +165,15 @@ func test_purchases_and_stack() -> void:
 	var cat: int = gs.objects[0].category
 	var same := range(10).filter(func(i): return gs.objects[i].category == cat)
 	gs.try_store(1, cat, Transform3D())
-	check(gs.held_items(1).size() == 10 - same.size(), "guarda só os da categoria; o resto fica na mão")
-	check(gs.held_items(1).all(func(i): return gs.objects[i].category != cat), "nenhum da categoria sobrou na mão")
+	check(gs.held_items(1).is_empty() and gs.pile_count == 5000 - same.size(), "guarda os da categoria; os outros voltam para a pilha")
 	# corredor cheio
-	var full_cat: int = gs.objects[gs.held_items(1)[0]].category
+	var full_cat: int = gs.objects[same[0]].category
+	gs.try_pick(1, 10)
+	gs.objects[10].clean = true
+	full_cat = gs.objects[10].category
 	gs.shelves[full_cat].resize(gs.shelf_capacity(full_cat))
 	var before: int = gs.coins
-	check(gs.store_object(gs.held_items(1)[0], Transform3D()) != "" and gs.coins == before, "corredor cheio: recusa e não paga")
+	check(gs.store_object(10, Transform3D()) != "" and gs.coins == before, "corredor cheio: recusa e não paga")
 	var paid: int = gs.spend("washer")
 	var level_before: int = gs.purchases.get("washer", 0)
 	gs.refund("washer", paid)

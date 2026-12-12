@@ -73,7 +73,7 @@ Leitura: bem acima de 60 FPS. A queda em relação à semana 1 vinha de 21 tábu
 Da semana 1, ainda abertos:
 - **Objetos flutuando na pilha:** a pilha não tem física, então objetos ficam no ar quando os de baixo são retirados.
 - **Objetos que se atravessam:** alguns objetos da pilha se sobrepõem e só aparecem quando os de fora saem.
-- **Prateleira errada:** o objeto fica na mão com um aviso. O documento de design diz "volta para a pilha"; falta decidir qual dos dois vale.
+- **Prateleira errada:** o objeto limpo volta para a pilha (suja, no lugar onde estava) com um aviso e sem moedas. Objeto sujo continua na mão com o aviso de limpar.
 
 Da semana 2 (adiados na revisão, nenhum trava o jogo):
 - **Save corrompido:** um arquivo inválido é recusado com aviso, guardado como `save.json.bad` e o jogo começa do zero. A validação não confere consistência entre lugares (mesmo objeto em duas prateleiras) nem valores `NaN` ou negativos. Se o salvamento falha, o aviso sai uma vez por sequência de falhas (a nova tentativa segue a cada 5 s), e uma falha no salvamento ao fechar não impede de fechar.
@@ -86,7 +86,7 @@ Da semana 2 (adiados na revisão, nenhum trava o jogo):
 
 ## Riscos de desempenho
 
-1. Sombras do sol desenham a cena várias vezes. Em GPU fraca, desligar `shadow_enabled` no nó `Sun` é o primeiro ajuste.
+1. Sombras do sol (mantidas ligadas por decisão de qualidade) desenham a cena várias vezes. Em GPU fraca, desligar `shadow_enabled` no nó `Sun` é o primeiro ajuste.
 2. Cada corredor tem 21 tábuas por seção, cada uma um `MeshInstance3D`; com 6 seções por corredor são 126 por corredor e 630 no total. Juntar numa malha só (ou num MultiMesh) por corredor reduz as chamadas de desenho.
 3. 5.000 nós `StaticBody3D`: bem com 5 mil; com dezenas de milhares, criar os corpos direto no `PhysicsServer3D`.
 4. Cada objeto pego reenvia o buffer inteiro do MultiMesh da categoria. Agrupar as mudanças quando máquinas pegarem vários por quadro.

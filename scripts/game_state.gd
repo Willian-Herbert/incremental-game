@@ -13,6 +13,7 @@ enum Where { PILE, HAND, FLOOR, SHELF, MACHINE, HELPER }
 
 signal object_picked(id: int, from: int)  # from é um Where (PILE ou FLOOR)
 signal object_dropped(id: int)
+signal object_returned(id: int)
 signal object_stored(id: int, slot: int, from: Transform3D)
 signal held_changed(player_id: int)
 signal message(text: String)
@@ -252,7 +253,11 @@ func try_store(player_id: int, shelf_category: int, from: Transform3D) -> void:
 	var stored := false
 	for id in held_items(player_id).duplicate():
 		if objects[id].category != shelf_category:
-			if first_problem == "":
+			if objects[id].clean:
+				return_to_pile(player_id, id)
+				message.emit("Prateleira errada: o objeto voltou para a pilha.")
+				stored = true
+			elif first_problem == "":
 				first_problem = Rules.store_problem(shelf_category, 0, 1, objects[id])
 			continue
 		var problem := store_object(id, from)
@@ -291,6 +296,17 @@ func store_object(id: int, from: Transform3D) -> String:
 	if completed:
 		section_completed.emit(cat, slot / per_section)
 	return ""
+
+
+## Objeto no lugar errado: perde a limpeza e volta para onde estava na pilha, sem moedas.
+func return_to_pile(player_id: int, id: int) -> void:
+	held[player_id].erase(id)
+	objects[id].where = Where.PILE
+	objects[id].clean = false
+	pile_count += 1
+	_pile_sorted = false
+	object_returned.emit(id)
+	held_changed.emit(player_id)
 
 
 ## Limpa o primeiro objeto sujo da mão.
